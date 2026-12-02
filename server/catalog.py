@@ -49,6 +49,29 @@ class ApiError(Exception):
 def dumps(value):
     return json.dumps(value, ensure_ascii=False, separators=(',', ':'))
 
+# Display-name migration. Keep order snapshots, SKU/product/design identity,
+# routes, prices, lifecycle and media unchanged. Safe to run repeatedly.
+SERIES_ALIASES = {
+    "Organic Flare": "Природна гармонія",
+    "Architectural Step": "Архітектурний ритм",
+    "Sculptural Fold": "Пластика форми"
+}
+
+def rename_catalog_series(con):
+    changed = 0
+    for old, new in SERIES_ALIASES.items():
+        for table in ('designs', 'products'):
+            result = con.execute(
+                'UPDATE ' + table + ' SET series=replace(series,?,?), '
+                'title_ua=replace(title_ua,?,?), description_ua=replace(description_ua,?,?), '
+                'version=version+1, updated_at=CURRENT_TIMESTAMP '
+                'WHERE instr(series,?)>0 OR instr(title_ua,?)>0 OR instr(description_ua,?)>0',
+                (old,new,old,new,old,new,old,old,old))
+            changed += result.rowcount
+    if changed:
+        con.execute('UPDATE catalog_meta SET version=version+1 WHERE id=1')
+    return changed
+
 def migrate(con):
     """Never overwrite existing commercial or order data. Safe on repeated startup."""
     con.execute('BEGIN IMMEDIATE')
@@ -111,6 +134,7 @@ def migrate(con):
         for code, title, color in [('GRA','Графіт','#202020'),('MLK','Молочний','#EEE7D4'),
                                    ('WHT','Білий','#FFFFFF'),('SND','Пісочний','#C2B29A'),('CHO','Шоколад','#1D0E07')]:
             con.execute('INSERT OR IGNORE INTO colors(code,title_ua,hex) VALUES(?,?,?)', (code,title,color))
+        rename_catalog_series(con)
         con.commit()
     except Exception:
         con.rollback()

@@ -70,18 +70,18 @@ COLOR_LABELS = {
 # URL routing no longer comes from these historical pins: every design uses
 # its single canonical base-color PDP from site_contract.CANONICAL_DESIGNS.
 PINNED = {
-    "MG-OF-MED-VYR-GRA": {"path": "/organic-flare-med-vyraznyi-hrafit.html", "title_ua": "Organic Flare «Мед» — Виразний, Графіт", "color": "Графіт", "color_code": "GRA", "design_id": "design-OF-MED-VYR"},
-    "MG-OF-PER-VYR-MLK": {"path": "/organic-flare-vyraznyi-molochnyi.html", "title_ua": "Organic Flare «Перлина» — Виразний, Молочний", "color": "Молочний", "color_code": "MLK", "design_id": "design-OF-PER-VYR"},
-    "MG-OF-OLI-DEL-CHO": {"path": "/organic-flare-delikatnyi-shokolad.html", "title_ua": "Organic Flare «Олива» — Делікатний, Шоколад", "color": "Шоколад", "color_code": "CHO", "design_id": "design-OF-OLI-DEL"},
-    "MG-OF-DIM-VYR-GRA": {"path": "/organic-flare-dym-vyraznyi-hrafit.html", "title_ua": "Organic Flare «Дим» — Виразний, Графіт", "color": "Графіт", "color_code": "GRA", "design_id": "design-OF-DIM-VYR"},
-    "MG-OF-BOR-DEL-CHO": {"path": "/organic-flare-bordo-delikatnyi-shokolad.html", "title_ua": "Organic Flare «Бордо» — Делікатний, Шоколад", "color": "Шоколад", "color_code": "CHO", "design_id": "design-OF-BOR-DEL"},
-    "MG-OF-TER-DEL-GRA": {"path": "/organic-flare-tera-delikatnyi-hrafit.html", "title_ua": "Organic Flare «Тера» — Делікатний, Графіт", "color": "Графіт", "color_code": "GRA", "design_id": "design-OF-TER-DEL"},
-    "MG-OF-LON-DEL-GRA": {"path": "/organic-flare-lon-delikatnyi-hrafit.html", "title_ua": "Organic Flare «Льон» — Делікатний, Графіт", "color": "Графіт", "color_code": "GRA", "design_id": "design-OF-LON-DEL"},
-    "MG-OF-PUD-DEL-GRA": {"path": "/organic-flare-pudra-delikatnyi-hrafit.html", "title_ua": "Organic Flare «Пудра» — Делікатний, Графіт", "color": "Графіт", "color_code": "GRA", "design_id": "design-OF-PUD-DEL"},
-    "MG-AS-VRT-VYR-CHO": {"path": "/architectural-step-vertikal-vyraznyi-shokolad.html", "title_ua": "Architectural Step «Вертикаль» — Виразний, Шоколад", "color": "Шоколад", "color_code": "CHO", "design_id": "design-AS-VRT-VYR"},
-    "MG-AS-MON-VYR-CHO": {"path": "/architectural-step-monolit-vyraznyi-shokolad.html", "title_ua": "Architectural Step «Моноліт» — Виразний, Шоколад", "color": "Шоколад", "color_code": "CHO", "design_id": "design-AS-MON-VYR"},
-    "MG-AS-CNT-DEL-CHO": {"path": "/architectural-step-kontur-delikatnyi-shokolad.html", "title_ua": "Architectural Step «Контур» — Делікатний, Шоколад", "color": "Шоколад", "color_code": "CHO", "design_id": "design-AS-CNT-DEL"},
-    "MG-AS-RIT-DEL-GRA": {"path": "/architectural-step-ritm-delikatnyi-hrafit.html", "title_ua": "Architectural Step «Ритм» — Делікатний, Графіт", "color": "Графіт", "color_code": "GRA", "design_id": "design-AS-RIT-DEL"},
+    "MG-OF-MED-VYR-GRA": {"path": "/organic-flare-med-vyraznyi-hrafit.html", "title_ua": "Природна гармонія «Мед» — Виразний, Графіт", "color": "Графіт", "color_code": "GRA", "design_id": "design-OF-MED-VYR"},
+    "MG-OF-PER-VYR-MLK": {"path": "/organic-flare-vyraznyi-molochnyi.html", "title_ua": "Природна гармонія «Перлина» — Виразний, Молочний", "color": "Молочний", "color_code": "MLK", "design_id": "design-OF-PER-VYR"},
+    "MG-OF-OLI-DEL-CHO": {"path": "/organic-flare-delikatnyi-shokolad.html", "title_ua": "Природна гармонія «Олива» — Делікатний, Шоколад", "color": "Шоколад", "color_code": "CHO", "design_id": "design-OF-OLI-DEL"},
+    "MG-OF-DIM-VYR-GRA": {"path": "/organic-flare-dym-vyraznyi-hrafit.html", "title_ua": "Природна гармонія «Дим» — Виразний, Графіт", "color": "Графіт", "color_code": "GRA", "design_id": "design-OF-DIM-VYR"},
+    "MG-OF-BOR-DEL-CHO": {"path": "/organic-flare-bordo-delikatnyi-shokolad.html", "title_ua": "Природна гармонія «Бордо» — Делікатний, Шоколад", "color": "Шоколад", "color_code": "CHO", "design_id": "design-OF-BOR-DEL"},
+    "MG-OF-TER-DEL-GRA": {"path": "/organic-flare-tera-delikatnyi-hrafit.html", "title_ua": "Природна гармонія «Тера» — Делікатний, Графіт", "color": "Графіт", "color_code": "GRA", "design_id": "design-OF-TER-DEL"},
+    "MG-OF-LON-DEL-GRA": {"path": "/organic-flare-lon-delikatnyi-hrafit.html", "title_ua": "Природна гармонія «Льон» — Делікатний, Графіт", "color": "Графіт", "color_code": "GRA", "design_id": "design-OF-LON-DEL"},
+    "MG-OF-PUD-DEL-GRA": {"path": "/organic-flare-pudra-delikatnyi-hrafit.html", "title_ua": "Природна гармонія «Пудра» — Делікатний, Графіт", "color": "Графіт", "color_code": "GRA", "design_id": "design-OF-PUD-DEL"},
+    "MG-AS-VRT-VYR-CHO": {"path": "/architectural-step-vertikal-vyraznyi-shokolad.html", "title_ua": "Архітектурний ритм «Вертикаль» — Виразний, Шоколад", "color": "Шоколад", "color_code": "CHO", "design_id": "design-AS-VRT-VYR"},
+    "MG-AS-MON-VYR-CHO": {"path": "/architectural-step-monolit-vyraznyi-shokolad.html", "title_ua": "Архітектурний ритм «Моноліт» — Виразний, Шоколад", "color": "Шоколад", "color_code": "CHO", "design_id": "design-AS-MON-VYR"},
+    "MG-AS-CNT-DEL-CHO": {"path": "/architectural-step-kontur-delikatnyi-shokolad.html", "title_ua": "Архітектурний ритм «Контур» — Делікатний, Шоколад", "color": "Шоколад", "color_code": "CHO", "design_id": "design-AS-CNT-DEL"},
+    "MG-AS-RIT-DEL-GRA": {"path": "/architectural-step-ritm-delikatnyi-hrafit.html", "title_ua": "Архітектурний ритм «Ритм» — Делікатний, Графіт", "color": "Графіт", "color_code": "GRA", "design_id": "design-AS-RIT-DEL"},
 }
 ORIGINAL_PILOT = ("MG-OF-MED-VYR-GRA", "MG-OF-PER-VYR-MLK", "MG-OF-OLI-DEL-CHO")
 
@@ -175,6 +175,21 @@ def design_routes(catalog):
     return routes
 
 
+# Accept both the old and new catalog during the rolling server deployment.
+SERIES_ALIASES = {
+    "Organic Flare": "Природна гармонія",
+    "Architectural Step": "Архітектурний ритм",
+    "Sculptural Fold": "Пластика форми"
+}
+
+def localized_catalog_product(product):
+    result = dict(product)
+    for key in ("series", "title_ua", "description_ua"):
+        if isinstance(result.get(key), str):
+            for old, new in SERIES_ALIASES.items():
+                result[key] = result[key].replace(old, new)
+    return result
+
 def index_products(products):
     by_sku = {}
     for product in products:
@@ -182,7 +197,7 @@ def index_products(products):
             continue
         if product["sku"] in by_sku:
             raise ValueError("Duplicate SKU in Admin 2.0: " + product["sku"])
-        by_sku[product["sku"]] = product
+        by_sku[product["sku"]] = localized_catalog_product(product)
     return by_sku
 
 

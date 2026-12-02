@@ -20,6 +20,18 @@ function functionsBetween(first, next) {
   return app.slice(begin, end);
 }
 
+// Old API payloads must remain compatible with the translated public pages.
+const renameStart=app.indexOf('  const SERIES_ALIASES=');
+const renameEnd=app.indexOf('  const familyCode=',renameStart);
+assert(renameStart>=0 && renameEnd>renameStart);
+const rename=vm.runInNewContext(app.slice(renameStart,renameEnd)+'\nlocalizeCatalogRecord;');
+const renamed=rename({sku:'MG-OF-MED-VYR-GRA',series:'Organic Flare',title_ua:'Organic Flare «Мед»',description_ua:'Organic Flare',price_uah:4200});
+assert.equal(renamed.series,'Природна гармонія');
+assert.equal(renamed.title_ua,'Природна гармонія «Мед»');
+assert.equal(renamed.sku,'MG-OF-MED-VYR-GRA');
+assert.equal(renamed.price_uah,4200);
+assert.equal(rename({series:'Architectural Step'}).series,'Архітектурний ритм');
+assert.equal(rename({series:'Sculptural Fold'}).series,'Пластика форми');
 const pages = [];
 for (const file of fs.readdirSync(root).filter(file => file.endsWith('.html'))) {
   const raw = fs.readFileSync(path.join(root, file), 'utf8');

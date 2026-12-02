@@ -69,7 +69,7 @@ def import_rows(con, root):
     inserted_designs=inserted_variants=updated_variants=0
     source_design_ids=set(); source_skus=set()
     for position,c in enumerate(parser.cards):
-        family=c.get('family_code') or ('AS' if c['family']=='Architectural Step' else 'OF')
+        family=c.get('family_code') or {'Architectural Step':'AS','Архітектурний ритм':'AS','Sculptural Fold':'SF','Пластика форми':'SF'}.get(c['family'],'OF')
         did='design-'+family+'-'+c['design_code']+'-'+c['size_code']
         source_design_ids.add(did)
         pdp=root/c['pdp_url'].lstrip('/')

@@ -72,6 +72,30 @@ class CatalogTests(unittest.TestCase):
             self.assertEqual(row['total_uah'],4200)
         existing=next(o for o in self.request('/api/admin/orders')[1] if o['id']==1)
         self.assertEqual(existing['contact_channel'],'')
+    def test_collection_display_rename_preserves_identity_and_orders(self):
+        self.import_data()
+        with self.db() as con:
+            did='design-OF-MED-VYR'
+            con.execute("UPDATE designs SET series='Organic Flare',description_ua='Organic Flare test' WHERE id=?",(did,))
+            con.execute("UPDATE products SET series='Organic Flare',title_ua='Organic Flare test' WHERE design_id=?",(did,))
+            con.execute("UPDATE order_items SET snapshot_json=? WHERE order_id=1",(json.dumps({'title_ua':'Organic Flare historical'}),))
+            con.commit()
+            before=[dict(r) for r in con.execute('SELECT * FROM products WHERE design_id=? ORDER BY sku',(did,))]
+            history=[dict(r) for r in con.execute('SELECT * FROM order_items')]
+            catalog.migrate(con)
+            after=[dict(r) for r in con.execute('SELECT * FROM products WHERE design_id=? ORDER BY sku',(did,))]
+            self.assertTrue(before)
+            self.assertEqual(len(before),len(after))
+            for a,b in zip(before,after):
+                self.assertEqual(b['series'],'Природна гармонія')
+                self.assertEqual(b['title_ua'],'Природна гармонія test')
+                for key in ('sku','product_id','design_id','price_uah','old_price_uah','status','lifecycle','photo_urls'):
+                    self.assertEqual(a[key],b[key])
+            self.assertEqual(con.execute('SELECT series FROM designs WHERE id=?',(did,)).fetchone()[0],'Природна гармонія')
+            self.assertEqual(history,[dict(r) for r in con.execute('SELECT * FROM order_items')])
+            version=con.execute('SELECT version FROM catalog_meta').fetchone()[0]
+            catalog.migrate(con)
+            self.assertEqual(version,con.execute('SELECT version FROM catalog_meta').fetchone()[0])
     def test_phone_validation_and_protected_edit(self):
         for raw in ('0501234567','+380 50 123 45 67','380501234567','00380501234567'):
             self.assertEqual(catalog.normalize_ua_phone(raw),'+380501234567')

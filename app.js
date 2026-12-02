@@ -73,7 +73,20 @@
     else window.addEventListener('resize',measure);
   };
 
-  const familyCode=el=>el?.dataset?.familyCode||(el?.dataset?.family==='Architectural Step'?'AS':el?.dataset?.family==='Sculptural Fold'?'SF':'OF');
+  // Keep machine identities independent of translated display names.
+  const SERIES_ALIASES={'Organic Flare':'Природна гармонія','Architectural Step':'Архітектурний ритм','Sculptural Fold':'Пластика форми'};
+  const SERIES_CODES={'Природна гармонія':'OF','Архітектурний ритм':'AS','Пластика форми':'SF'};
+  function localizedSeriesText(value){
+    if(typeof value!=='string')return value;
+    for(const [oldName,newName] of Object.entries(SERIES_ALIASES))value=value.split(oldName).join(newName);
+    return value;
+  }
+  function localizeCatalogRecord(record){
+    const result={...record};
+    for(const key of ['series','title_ua','description_ua'])if(typeof result[key]==='string')result[key]=localizedSeriesText(result[key]);
+    return result;
+  }
+  const familyCode=el=>el?.dataset?.familyCode||SERIES_CODES[localizedSeriesText(el?.dataset?.family)]||'OF';
   const canonicalSku=(family,sizeCode,color)=>'MG-'+family+'-'+sizeCode+'-'+color;
   const designSku=(family,designCode,sizeCode,color)=>'MG-'+family+'-'+designCode+'-'+sizeCode+'-'+color;
 
@@ -310,7 +323,7 @@
 
   function itemTitle(item,p){
     if(p?.design_id)return p.title_ua;
-    if(item.design)return (item.family||p?.series||'')+' «'+item.design+'» — '+(item.size||p?.size_name||'');
+    if(item.design)return localizedSeriesText(item.family||p?.series||'')+' «'+item.design+'» — '+(item.size||p?.size_name||'');
     return p?.title_ua||item.sku;
   }
   function itemDetails(item){
@@ -478,7 +491,7 @@
         cta.disabled=false;cta.classList.remove('disabled-buy');cta.dataset.addSku=itemSku;
         cta.textContent=p.status==='stock'?'Додати в кошик':'Замовити';
         cta.onclick=()=>addToCart(itemSku,baseSku,{
-          family:info.dataset.family||'Organic Flare',
+          family:info.dataset.family||'Природна гармонія',
           design:info.dataset.design||'',
           size:info.dataset.variantSize||'',
           vase_color:info.dataset.selectedColor||''
@@ -635,7 +648,7 @@
       const staticSourcePhotos=(code===gallery.dataset.photoColor)?(gallery._staticSourcePhotos||[]):[];
       const sourcePhotos=(d?.source_color===code&&d?.source_photo_urls?.length)?d.source_photo_urls:staticSourcePhotos;
       const apiPhotos=sourcePhotos.length?sourcePhotos:(variant?.photo_urls?.length?variant.photo_urls:[]);
-      const rawPhotos=((info.dataset.designCode==="KAR" || (info.dataset.family==="Sculptural Fold" && info.dataset.designCode==="BUR")) && staticVariantSrc && code!=="CHO")?[staticVariantSrc]:(apiPhotos.length?[...apiPhotos]:staticVariantSrc?[staticVariantSrc]:[]);
+      const rawPhotos=((info.dataset.designCode==="KAR" || (familyCode(info)==="SF" && info.dataset.designCode==="BUR")) && staticVariantSrc && code!=="CHO")?[staticVariantSrc]:(apiPhotos.length?[...apiPhotos]:staticVariantSrc?[staticVariantSrc]:[]);
       const photos=[...new Set(rawPhotos.map(u=>optimizedImageSrc(u,1600)))];
       const main=document.getElementById('product-main-image'),ph=document.getElementById('design-photo-placeholder');
       if(main){main.hidden=!photos.length;if(photos.length)applyResponsiveImage(main,photos[0],pdpImageSizes());}
@@ -837,11 +850,13 @@
       const modelResponse=await fetch(API_BASE+'/api/catalog',{headers:{Accept:'application/json'}});
       if(modelResponse.ok){
         const model=await modelResponse.json();
+        if(Array.isArray(model.designs))model.designs=model.designs.map(localizeCatalogRecord);
+        if(Array.isArray(model.products))model.products=model.products.map(localizeCatalogRecord);
         if(model.enabled){catalogModel=model;hydrateCatalog(model);annotateGalleryChoices();applyProductData(model.products);document.dispatchEvent(new CustomEvent('magelle:cart-change'));return;}
       }
       const r=await fetch(API_BASE+'/api/products',{headers:{Accept:'application/json'}});
       if(!r.ok)return;
-      applyProductData(await r.json());
+      applyProductData((await r.json()).map(localizeCatalogRecord));
     }catch(_){}
   }
 

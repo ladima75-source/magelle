@@ -143,7 +143,7 @@ for card in cards:
     def attr(name):
         m = re.search(r'data-' + re.escape(name) + r'="([^"]*)"', card)
         return m.group(1) if m else ""
-    family_code = attr("family-code") or ("AS" if attr("family") == "Architectural Step" else "SF" if attr("family") == "Sculptural Fold" else "OF")
+    family_code = attr("family-code") or {"Architectural Step":"AS","Архітектурний ритм":"AS","Sculptural Fold":"SF","Пластика форми":"SF"}.get(attr("family"),"OF")
     design_id = "design-" + family_code + "-" + attr("design-code") + "-" + attr("size-code")
     catalog_design_ids.add(design_id)
     spec = CANONICAL_DESIGNS.get(design_id)
