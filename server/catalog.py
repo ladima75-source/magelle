@@ -403,12 +403,12 @@ def require_write(environ, actor, secret, level=2):
     if origin and urlsplit(origin).netloc != host:
         raise ApiError('invalid_origin',403)
 
-DELIVERY_PRICES = {'nova_poshta': 300, 'pickup': 0}
+DELIVERY_PRICES = {'nova_poshta': None, 'pickup': 0}  # Carrier collects variable delivery fees; not included in invoice.
 
 def route(environ, db, secret, admin_password, body_json, notify):
     method,path = environ['REQUEST_METHOD'],unquote(environ.get('PATH_INFO','/'))
     if path == '/api/order-policy' and method == 'GET':
-        return 200,{'delivery_prices_uah':DELIVERY_PRICES,'payment':'bank_transfer_prepayment'},[]
+        return 200,{'delivery_prices_uah':DELIVERY_PRICES,'delivery_payment':{'nova_poshta':'carrier_on_receipt','pickup':'none'},'payment':'bank_transfer_prepayment'},[]
     if path == '/api/catalog' and method == 'GET':
         with transaction(db) as con:
             return 200,catalog(con,True),[]
@@ -462,7 +462,7 @@ def route(environ, db, secret, admin_password, body_json, notify):
                 clean.append((item_sku,qty,price,p['series'],snapshot['design'],p['size_name'],p['color'],p['sku'],p['product_id'],dumps(snapshot)))
                 total+=qty*price
             subtotal=total
-            total=subtotal+shipping
+            total=subtotal
             if 'expected_total_uah' in data and (type(data['expected_total_uah']) is not int or data['expected_total_uah']!=total):
                 raise ApiError('order_total_changed',409)
             cur=con.execute('INSERT INTO orders(customer_name,phone,email,delivery,comment,total_uah,ga4_client_id,contact_channel,delivery_method,shipping_uah) VALUES(?,?,?,?,?,?,?,?,?,?)',

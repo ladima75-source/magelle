@@ -61,27 +61,31 @@ class CatalogTests(unittest.TestCase):
             return report
     def first_product(self,variant=False):
         with self.db() as con:return catalog.decoded(con.execute('SELECT * FROM products WHERE design_id IS '+('NOT NULL' if variant else 'NULL')+' ORDER BY sku LIMIT 1').fetchone())
-    def test_fixed_shipping_and_order_total(self):
+    def test_carrier_shipping_excluded_from_order_total(self):
         p=self.first_product()
         payload={'customer_name':'QA','phone':'0501234567','items':[{'sku':p['sku'],'qty':2}]}
-        self.assertEqual(self.request('/api/order-policy',cookie=False)[1]['delivery_prices_uah'],{'nova_poshta':300,'pickup':0})
-        for method,delivery,amount in [('nova_poshta','QA city / branch',300),('pickup','',0)]:
-            data={**payload,'delivery_method':method,'delivery':delivery,'expected_total_uah':8400+amount,'shipping_uah':1}
+        self.assertEqual(self.request('/api/order-policy',cookie=False)[1]['delivery_prices_uah'],{'nova_poshta':None,'pickup':0})
+        for method,delivery,amount in [('nova_poshta','QA city / branch',None),('pickup','',0)]:
+            data={**payload,'delivery_method':method,'delivery':delivery,'expected_total_uah':8400,'shipping_uah':1}
             status,res,_=self.request('/api/orders','POST',data,cookie=False)
             self.assertEqual(status,201)
             self.assertEqual(res['subtotal_uah'],8400)
             self.assertEqual(res['shipping_uah'],amount)
-            self.assertEqual(res['total_uah'],8400+amount)
+            self.assertEqual(res['total_uah'],8400)
             row=next(o for o in self.request('/api/admin/orders')[1] if o['id']==res['order_id'])
             self.assertEqual(row['shipping_uah'],amount)
             self.assertEqual(row['delivery_method'],method)
             self.assertEqual(row['payment_status'],'unpaid')
-            self.assertEqual(row['total_uah'],8400+amount)
+            self.assertEqual(row['total_uah'],8400)
             message=app.build_telegram_order_message(row,row['items'])
-            self.assertIn('Вартість доставки:</b> '+str(amount)+' грн',message)
+            if method=='nova_poshta':
+                self.assertIn('при отриманні за тарифами перевізника',message)
+                self.assertNotIn('300 грн',message)
+            else:
+                self.assertIn('Вартість доставки:</b> 0 грн',message)
         for invalid in ({'delivery_method':''},{'delivery_method':'bad'},{'delivery_method':'nova_poshta','delivery':''}):
             self.assertEqual(self.request('/api/orders','POST',{**payload,**invalid},cookie=False)[0],400)
-        self.assertEqual(self.request('/api/orders','POST',{**payload,'delivery_method':'nova_poshta','delivery':'QA','expected_total_uah':8400},cookie=False)[0],409)
+        self.assertEqual(self.request('/api/orders','POST',{**payload,'delivery_method':'nova_poshta','delivery':'QA','expected_total_uah':8700},cookie=False)[0],409)
         old=next(o for o in self.request('/api/admin/orders')[1] if o['id']==1)
         self.assertIsNone(old['shipping_uah'])
         self.assertEqual(old['total_uah'],4200)
