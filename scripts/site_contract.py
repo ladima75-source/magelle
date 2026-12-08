@@ -9,7 +9,7 @@ CANONICAL_DESIGNS = {
     "design-OF-KAR-VYR": {"path": "/organic-flare-vyraznyi-shokolad.html", "base_color": "CHO"},
     "design-OF-GNT-VYR": {"path": "/organic-flare-vyraznyi-hrafit.html", "base_color": "GRA"},
     "design-OF-DIM-VYR": {"path": "/organic-flare-dym-vyraznyi-bilyi.html", "base_color": "WHT"},
-    "design-OF-BOR-DEL": {"path": "/organic-flare-delikatnyi-hrafit.html", "base_color": "GRA"},
+    "design-OF-BOR-DEL": {"path": "/organic-flare-delikatnyi-hrafit.html", "base_color": "GRA", "seo_title": "Бордо — компактна композиція із сухоцвітів | MaGelle"},
     "design-OF-TER-DEL": {"path": "/organic-flare-delikatnyi-pisochnyi.html", "base_color": "SND"},
     "design-OF-LON-DEL": {"path": "/organic-flare-delikatnyi-molochnyi.html", "base_color": "MLK"},
     "design-OF-PUD-DEL": {"path": "/organic-flare-delikatnyi-bilyi.html", "base_color": "WHT"},
@@ -18,8 +18,8 @@ CANONICAL_DESIGNS = {
     "design-AS-MON-VYR": {"path": "/architectural-step-monolit-vyraznyi-hrafit.html", "base_color": "GRA"},
     "design-AS-CNT-DEL": {"path": "/architectural-step-kontur-delikatnyi-hrafit.html", "base_color": "GRA"},
     "design-AS-RIT-DEL": {"path": "/architectural-step-ritm-delikatnyi-shokolad.html", "base_color": "CHO"},
-    "design-SF-KOR-VYR": {"path": "/sculptural-fold-koral-vyraznyi.html", "base_color": "SND"},
-    "design-SF-BUR-VYR": {"path": "/sculptural-fold-burshtyn-vyraznyi.html", "base_color": "CHO"},
+    "design-SF-KOR-VYR": {"path": "/sculptural-fold-koral-vyraznyi.html", "base_color": "SND", "seo_title": "Корал — декоративна композиція у вазі | MaGelle"},
+    "design-SF-BUR-VYR": {"path": "/sculptural-fold-burshtyn-vyraznyi.html", "base_color": "CHO", "seo_title": "Рубін — бордова композиція із сухоцвітів у вазі | MaGelle"},
 }
 
 # Historical URLs kept only so old external links do not hard-404.
