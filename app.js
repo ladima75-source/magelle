@@ -294,7 +294,7 @@
     // order *request*, not a sale. The checkout MUST NEVER fire purchase.
     if(response?.ok!==true||!Number.isSafeInteger(Number(response.order_id))||Number(response.order_id)<1)return false;
     const items=(cart||[]).map(x=>({p:activeProducts.get(x.sku),qty:Number(x.qty)})).filter(x=>x.p&&x.qty>0).map(x=>analyticsItem(x.p,x.qty));
-    gaEvent('generate_lead',{currency:'UAH',value:Number(response.total_uah)||0,lead_source:'website_checkout',items});
+    gaEvent('generate_lead',{currency:'UAH',value:Number(response.subtotal_uah??response.total_uah)||0,lead_source:'website_checkout',items});
     return true;
   };
 
@@ -350,7 +350,7 @@
       return '<div class="cart-line"><div class="cart-line-main"><b>'+escapeHtml(itemTitle(item,p))+'</b><small>'+escapeHtml((p.color?'Ваза: '+p.color+' · ':'')+item.sku)+' · '+money(unit)+'</small><div class="cart-qty"><button type="button" data-cart-dec="'+escapeHtml(item.sku)+'">−</button><span>'+escapeHtml(item.qty)+'</span><button type="button" data-cart-inc="'+escapeHtml(item.sku)+'">+</button></div></div><div class="cart-line-side"><b>'+money(unit*item.qty)+'</b><button type="button" data-cart-remove="'+escapeHtml(item.sku)+'">×</button></div></div>';
     }).join('');
     const saleNote=eligibleQty(cart)>=2?'<p class="magelle-cart-sale-note">Black Friday · знижка 30% на готові композиції врахована</p>':'';
-    host.innerHTML=rows+saleNote+'<div class="cart-total"><span>Разом</span><b>'+money(total)+'</b></div><a class="btn dark wide cart-checkout" href="/checkout.html">Оформити замовлення</a>';
+    host.innerHTML=rows+saleNote+'<div class="cart-total"><span>Товари</span><b>'+money(total)+'</b></div><p class="checkout-note">Нова пошта — 300 грн за замовлення. Самовивіз — безкоштовно.</p><a class="btn dark wide cart-checkout" href="/checkout.html">Оформити замовлення</a>';
     host.querySelectorAll('[data-cart-remove]').forEach(btn=>btn.onclick=()=>setQty(btn.dataset.cartRemove,0));
     host.querySelectorAll('[data-cart-dec]').forEach(btn=>btn.onclick=()=>{const item=getCart().find(x=>x.sku===btn.dataset.cartDec);if(item)setQty(item.sku,item.qty-1)});
     host.querySelectorAll('[data-cart-inc]').forEach(btn=>btn.onclick=()=>{const item=getCart().find(x=>x.sku===btn.dataset.cartInc);if(item)setQty(item.sku,item.qty+1)});

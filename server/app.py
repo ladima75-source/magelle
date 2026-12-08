@@ -135,6 +135,8 @@ def build_telegram_order_message(order, items):
         qty=int(item.get('qty') or 1)
         total=qty*int(item.get('price_uah') or 0)
         lines.append(f"• {e(label)} × {qty} — {total:,} грн".replace(',',' '))
+    if order.get('shipping_uah') is not None:
+        lines.append(f"🚚 <b>Вартість доставки:</b> {int(order['shipping_uah'])} грн")
     lines.append(f"💰 <b>Разом: {int(order.get('total_uah') or 0):,} грн</b>".replace(',',' '))
     lines.append(f"📋 <a href='https://api.magelle.com.ua/admin/'>Відкрити замовлення в адмінці</a>")
     return '\n'.join(lines)

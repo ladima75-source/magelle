@@ -41,6 +41,7 @@ def build_payload(order, items):
         })
     if not ga_items:
         raise ValueError("Confirmed order missing items")
+    shipping = order["shipping_uah"] if "shipping_uah" in order.keys() else None
     return {
         "client_id": order["ga4_client_id"],
         "events": [{
@@ -48,7 +49,8 @@ def build_payload(order, items):
             "params": {
                 "transaction_id": "MG-" + str(order["id"]),
                 "currency": "UAH",
-                "value": int(order["total_uah"]),
+                "value": int(order["total_uah"]) - int(shipping or 0),
+                **({"shipping": int(shipping)} if shipping is not None else {}),
                 "items": ga_items,
                 "engagement_time_msec": 1,
             },

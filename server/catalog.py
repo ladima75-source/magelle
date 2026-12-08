@@ -82,7 +82,8 @@ def migrate(con):
             'admin_recovery': {'link_nonce_hash': "TEXT NOT NULL DEFAULT ''", 'verified_user_id': 'INTEGER'},
         'order_items': {'product_id': 'TEXT', 'snapshot_json': 'TEXT'},
             'orders': {'ga4_client_id': 'TEXT', 'ga4_purchase_sent_at': 'TEXT',
-                       'ga4_purchase_claimed_at': 'TEXT', 'contact_channel': "TEXT NOT NULL DEFAULT ''"},
+                       'ga4_purchase_claimed_at': 'TEXT', 'contact_channel': "TEXT NOT NULL DEFAULT ''",
+                       'delivery_method': "TEXT NOT NULL DEFAULT ''", 'shipping_uah': 'INTEGER'},
         }
         for table, fields in additions.items():
             present = {r['name'] for r in con.execute('PRAGMA table_info(' + table + ')')}
@@ -402,8 +403,12 @@ def require_write(environ, actor, secret, level=2):
     if origin and urlsplit(origin).netloc != host:
         raise ApiError('invalid_origin',403)
 
+DELIVERY_PRICES = {'nova_poshta': 300, 'pickup': 0}
+
 def route(environ, db, secret, admin_password, body_json, notify):
     method,path = environ['REQUEST_METHOD'],unquote(environ.get('PATH_INFO','/'))
+    if path == '/api/order-policy' and method == 'GET':
+        return 200,{'delivery_prices_uah':DELIVERY_PRICES,'payment':'bank_transfer_prepayment'},[]
     if path == '/api/catalog' and method == 'GET':
         with transaction(db) as con:
             return 200,catalog(con,True),[]
@@ -418,6 +423,15 @@ def route(environ, db, secret, admin_password, body_json, notify):
         contact_channel=text(data,'contact_channel',20)
         if contact_channel not in {'','viber','telegram','whatsapp','sms','phone'}:
             raise ApiError('invalid_contact_channel')
+        delivery_method=text(data,'delivery_method',20,True)
+        if delivery_method not in DELIVERY_PRICES:
+            raise ApiError('invalid_delivery_method')
+        shipping=DELIVERY_PRICES[delivery_method]
+        delivery=text(data,'delivery',3000,delivery_method=='nova_poshta')
+        if delivery_method=='pickup':
+            delivery='Самовивіз, Дніпро'
+        else:
+            delivery='Нова пошта: '+delivery
         client_id=str(data.get('analytics_client_id') or '')[:120]
         if not re.fullmatch(r'[0-9]{1,30}\.[0-9]{1,30}',client_id): client_id=''
         items=data.get('items')
@@ -447,12 +461,16 @@ def route(environ, db, secret, admin_password, body_json, notify):
                           'photo_urls':json.loads(p['photo_urls'])}
                 clean.append((item_sku,qty,price,p['series'],snapshot['design'],p['size_name'],p['color'],p['sku'],p['product_id'],dumps(snapshot)))
                 total+=qty*price
-            cur=con.execute('INSERT INTO orders(customer_name,phone,email,delivery,comment,total_uah,ga4_client_id,contact_channel) VALUES(?,?,?,?,?,?,?,?)',
-                            (name,phone,text(data,'email',300),text(data,'delivery',3000),text(data,'comment',3000),total,client_id,contact_channel))
+            subtotal=total
+            total=subtotal+shipping
+            if 'expected_total_uah' in data and (type(data['expected_total_uah']) is not int or data['expected_total_uah']!=total):
+                raise ApiError('order_total_changed',409)
+            cur=con.execute('INSERT INTO orders(customer_name,phone,email,delivery,comment,total_uah,ga4_client_id,contact_channel,delivery_method,shipping_uah) VALUES(?,?,?,?,?,?,?,?,?,?)',
+                            (name,phone,text(data,'email',300),delivery,text(data,'comment',3000),total,client_id,contact_channel,delivery_method,shipping))
             oid=cur.lastrowid
             con.executemany('INSERT INTO order_items(order_id,sku,qty,price_uah,family,design,size,vase_color,base_sku,product_id,snapshot_json) VALUES(?,?,?,?,?,?,?,?,?,?,?)',[(oid,*x) for x in clean])
         notify(oid)
-        return 201,{'ok':True,'order_id':oid,'order_number':public_order_number(oid),'total_uah':total},[]
+        return 201,{'ok':True,'order_id':oid,'order_number':public_order_number(oid),'total_uah':total,'subtotal_uah':subtotal,'shipping_uah':shipping,'delivery_method':delivery_method},[]
     if path == '/api/admin/login' and method == 'POST':
         data=body_json(environ); name=data.get('username') or 'owner'; password=data.get('password','')
         if not isinstance(name,str) or not isinstance(password,str) or len(password)>1000: raise ApiError('invalid_credentials',401)
