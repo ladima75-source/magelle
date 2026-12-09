@@ -72,6 +72,33 @@ def rename_catalog_series(con):
         con.execute('UPDATE catalog_meta SET version=version+1 WHERE id=1')
     return changed
 
+# One-time correction of historical routes only. The public canonical paths
+# already exist in the storefront contract. Guard each previous value so
+# unrelated or subsequently edited routes are never overwritten.
+LEGACY_DESIGN_ROUTES = {
+    'design-OF-MED-VYR': ('/organic-flare-vyraznyi-pisochnyi.html', '/organic-flare-med-vyraznyi-pisochnyi.html'),
+    'design-OF-DIM-VYR': ('/organic-flare-vyraznyi-bilyi.html', '/organic-flare-dym-vyraznyi-bilyi.html'),
+    'design-AS-VRT-VYR': ('/architectural-step-vyraznyi-hrafit.html', '/architectural-step-vertikal-vyraznyi-hrafit.html'),
+    'design-AS-MON-VYR': ('/architectural-step-vyraznyi-shokolad.html', '/architectural-step-monolit-vyraznyi-hrafit.html'),
+    'design-AS-CNT-DEL': ('/architectural-step-delikatnyi-hrafit.html', '/architectural-step-kontur-delikatnyi-hrafit.html'),
+    'design-AS-RIT-DEL': ('/architectural-step-delikatnyi-shokolad.html', '/architectural-step-ritm-delikatnyi-shokolad.html'),
+}
+
+
+def repair_legacy_design_routes(con):
+    changed = 0
+    for did, (old, new) in LEGACY_DESIGN_ROUTES.items():
+        row = con.execute('SELECT * FROM designs WHERE id=? AND pdp_url=?', (did, old)).fetchone()
+        if row is None:
+            continue
+        con.execute('UPDATE designs SET pdp_url=?,version=version+1,updated_at=CURRENT_TIMESTAMP WHERE id=? AND pdp_url=?',
+                    (new, did, old))
+        after = con.execute('SELECT * FROM designs WHERE id=?', (did,)).fetchone()
+        audit(con, 'system:migration', 'repair_canonical_route', did, decoded(row, True), decoded(after, True))
+        changed += 1
+    return changed
+
+
 def migrate(con):
     """Never overwrite existing commercial or order data. Safe on repeated startup."""
     con.execute('BEGIN IMMEDIATE')
@@ -136,6 +163,7 @@ def migrate(con):
                                    ('WHT','Білий','#FFFFFF'),('SND','Пісочний','#C2B29A'),('CHO','Шоколад','#1D0E07')]:
             con.execute('INSERT OR IGNORE INTO colors(code,title_ua,hex) VALUES(?,?,?)', (code,title,color))
         rename_catalog_series(con)
+        repair_legacy_design_routes(con)
         con.commit()
     except Exception:
         con.rollback()

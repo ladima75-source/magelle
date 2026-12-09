@@ -61,6 +61,35 @@ class CatalogTests(unittest.TestCase):
             return report
     def first_product(self,variant=False):
         with self.db() as con:return catalog.decoded(con.execute('SELECT * FROM products WHERE design_id IS '+('NOT NULL' if variant else 'NULL')+' ORDER BY sku LIMIT 1').fetchone())
+    def test_legacy_design_routes_repair_is_guarded_and_idempotent(self):
+        from sys import path
+        path.insert(0, str(Path(__file__).parent.parent / 'scripts'))
+        from site_contract import CANONICAL_DESIGNS
+        self.import_data()
+        with self.db() as con:
+            for did, (old, new) in catalog.LEGACY_DESIGN_ROUTES.items():
+                self.assertEqual(new, CANONICAL_DESIGNS[did]['path'])
+                con.execute('UPDATE designs SET pdp_url=? WHERE id=?', (old, did))
+            # An independently edited route is outside the migration's scope.
+            skip = 'design-AS-CNT-DEL'
+            con.execute('UPDATE designs SET pdp_url=? WHERE id=?', ('/custom.html', skip))
+            before = {r['id']: dict(r) for r in con.execute('SELECT * FROM designs')}
+            products = [tuple(r) for r in con.execute('SELECT * FROM products ORDER BY sku')]
+            orders = [tuple(r) for r in con.execute('SELECT * FROM orders ORDER BY id')]
+            self.assertEqual(catalog.repair_legacy_design_routes(con), 5)
+            for row in con.execute('SELECT * FROM designs'):
+                old = before[row['id']]
+                expected = catalog.LEGACY_DESIGN_ROUTES.get(row['id'])
+                changed = expected and row['id'] != skip
+                self.assertEqual(row['pdp_url'], expected[1] if changed else old['pdp_url'])
+                for key in old:
+                    if key not in ('pdp_url','version','updated_at'):
+                        self.assertEqual(row[key], old[key], (row['id'], key))
+            self.assertEqual(catalog.repair_legacy_design_routes(con), 0)
+            self.assertEqual(products, [tuple(r) for r in con.execute('SELECT * FROM products ORDER BY sku')])
+            self.assertEqual(orders, [tuple(r) for r in con.execute('SELECT * FROM orders ORDER BY id')])
+            self.assertEqual(con.execute("SELECT COUNT(*) FROM catalog_audit WHERE action='repair_canonical_route'").fetchone()[0],5)
+
     def test_carrier_shipping_excluded_from_order_total(self):
         p=self.first_product()
         payload={'customer_name':'QA','phone':'0501234567','items':[{'sku':p['sku'],'qty':2}]}
