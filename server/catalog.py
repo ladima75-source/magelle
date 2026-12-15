@@ -25,8 +25,8 @@ PUBLIC_ORDER_OFFSET = 200
 
 # Temporary promo. Stored base prices and historical orders stay untouched.
 BF_ZONE = ZoneInfo('Europe/Kyiv')
-BF_START = datetime(2026, 11, 23, tzinfo=BF_ZONE)
-BF_END = datetime(2026, 11, 30, tzinfo=BF_ZONE)
+BF_START = datetime(2026, 12, 15, tzinfo=BF_ZONE)
+BF_END = datetime(2027, 1, 1, tzinfo=BF_ZONE)
 
 def black_friday_active(now=None):
     moment = now if now is not None else datetime.now(BF_ZONE)
@@ -377,11 +377,11 @@ def catalog(con, public=False):
                 if p['status']=='stock' and p.get('price_uah') and p['lifecycle']=='active':
                     regular=int(p['price_uah'])
                     p['old_price_uah']=regular
-                    p['price_uah']=bf_price(regular,25)
+                    p['price_uah']=bf_price(regular,15)
                     p['bf_promo']=True
     return {'enabled':bool(meta['enabled']), 'version':meta['version'],'designs':designs,'products':products,
-            'promotion':{'id':'black-friday-2026','active':bool(public and black_friday_active()),
-                         'single_percent':25,'two_plus_percent':30,'ends_at':'2026-11-29T23:59:59+02:00'},
+            'promotion':{'id':'holiday-2026','active':bool(public and black_friday_active()),
+                         'single_percent':15,'two_plus_percent':20,'ends_at':'2026-12-31T23:59:59+02:00'},
             'colors':[dict(x) for x in con.execute('SELECT * FROM colors ORDER BY rowid')]}
 
 def secret_sign(secret, value):
@@ -478,14 +478,14 @@ def route(environ, db, secret, admin_password, body_json, notify):
                 selected.append((item_sku,qty,p,d))
                 if p['status']=='stock': ready_qty+=qty
             sale=black_friday_active()
-            rate=30 if ready_qty>=2 else 25
+            rate=20 if ready_qty>=2 else 15
             for item_sku,qty,p,d in selected:
                 regular=int(p['price_uah'])
                 price=bf_price(regular,rate) if sale and p['status']=='stock' else regular
                 snapshot={'sku':item_sku,'title_ua':p['title_ua'],'series':p['series'],'design':d['title_ua'] if d else '',
                           'size_name':p['size_name'],'color':p['color'],'price_uah':price,
                           'old_price_uah':regular if price!=regular else None,
-                          'promotion_id':'black-friday-2026' if price!=regular else None,
+                          'promotion_id':'holiday-2026' if price!=regular else None,
                           'photo_urls':json.loads(p['photo_urls'])}
                 clean.append((item_sku,qty,price,p['series'],snapshot['design'],p['size_name'],p['color'],p['sku'],p['product_id'],dumps(snapshot)))
                 total+=qty*price

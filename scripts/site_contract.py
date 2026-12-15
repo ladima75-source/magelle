@@ -1,6 +1,6 @@
 SITE_URL = "https://magelle.com.ua"
-STYLE_VERSION = "4.9"
-APP_VERSION = "6.7"
+STYLE_VERSION = "5.0"
+APP_VERSION = "6.8"
 MENU_VERSION = "2"
 
 CANONICAL_DESIGNS = {

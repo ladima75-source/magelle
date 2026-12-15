@@ -541,8 +541,8 @@
 /* Gallery marker cache-bust v4.6 */
 
 
-/* MaGelle Black Friday 2026: live only 23–29 Nov, toggled by app.js. */
-.magelle-bf-ribbon{position:relative;z-index:30;background:linear-gradient(105deg,#21191c 0%,#4c2933 51%,#241a1e 100%);color:#fff7ed;box-shadow:0 12px 26px rgba(36,18,22,.12)}
+/* MaGelle Holiday 2026: live only 15–31 Dec, toggled by app.js. */
+.magelle-bf-ribbon{position:relative;z-index:30;background:radial-gradient(ellipse at 18% 0%,#9c6b43 0%,transparent 42%),linear-gradient(105deg,#211a18 0%,#59382b 51%,#241b19 100%);color:#fff7ed;box-shadow:0 12px 26px rgba(36,18,22,.12)}
 .magelle-bf-ribbon>a{width:min(1240px,calc(100% - 56px));margin:auto;display:flex;align-items:center;justify-content:center;gap:30px;min-height:74px;padding:12px 0;text-decoration:none}
 .magelle-bf-label{font-family:Georgia,serif;font-size:18px;letter-spacing:.13em;white-space:nowrap;color:#efd3b8}
 .magelle-bf-label i{font-family:Georgia,serif;font-weight:400;letter-spacing:0;font-size:14px;margin-left:6px;color:#f7e6dc}

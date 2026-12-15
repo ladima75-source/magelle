@@ -49,21 +49,21 @@
   const escapeHtml=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   let catalogModel=null;
   const body=document.body;
-  // Black Friday campaign is only visible during 23–29 Nov (Kyiv time).
+  // Black Friday campaign is only visible during 15–31 Dec (Kyiv time).
   const blackFridayDay=()=>{
     const parts=Object.fromEntries(new Intl.DateTimeFormat('en-GB',{
       timeZone:'Europe/Kyiv',year:'numeric',month:'2-digit',day:'2-digit'
     }).formatToParts(new Date()).filter(x=>x.type!=='literal').map(x=>[x.type,x.value]));
     const day=Number(parts.year+parts.month+parts.day);
-    return day>=20261123 && day<=20261129;
+    return day>=20261215 && day<=20261231;
   };
   const showBlackFridayBanner=()=>{
     // Only advertise crossed-out prices after the live API confirms sale prices.
     if(!blackFridayDay() || !document.querySelector('.site-header') || document.querySelector('.magelle-bf-ribbon'))return;
     const ribbon=document.createElement('aside');
     ribbon.className='magelle-bf-ribbon';
-    ribbon.setAttribute('aria-label','Black Friday MaGelle');
-    ribbon.innerHTML='<a href="/catalog.html"><span class="magelle-bf-label">BLACK FRIDAY <i>MaGelle</i></span><span class="magelle-bf-offer"><strong>−25%</strong> на одну композицію <b>·</b> <strong>−30%</strong> від двох</span><span class="magelle-bf-end">До 29 листопада</span><span class="magelle-bf-cta">Обрати →</span></a>';
+    ribbon.setAttribute('aria-label','Святкові знижки MaGelle');
+    ribbon.innerHTML='<a href="/catalog.html"><span class="magelle-bf-label">СВЯТКОВІ ЗНИЖКИ <i>MaGelle</i></span><span class="magelle-bf-offer"><strong>−15%</strong> на одну композицію <b>·</b> <strong>−20%</strong> від двох</span><span class="magelle-bf-end">До 31 грудня</span><span class="magelle-bf-cta">Обрати →</span></a>';
     const header=document.querySelector('.site-header');
     header.appendChild(ribbon);
     body.classList.add('magelle-bf-fixed');
@@ -244,7 +244,7 @@
   const promoEligible=p=>!!(p?.bf_promo && Number(p.old_price_uah)>Number(p.price_uah));
   const eligibleQty=cart=>(cart||[]).reduce((sum,item)=>sum+(promoEligible(activeProducts.get(item.sku))?Number(item.qty||0):0),0);
   const cartUnitPrice=(p,cart)=>promoEligible(p)&&eligibleQty(cart)>=2
-    ?Math.round(Number(p.old_price_uah)*0.70)
+    ?Math.round(Number(p.old_price_uah)*0.80)
     :Number(p?.price_uah||0);
   const showPrice=(el,p)=>{
     if(!el)return;
@@ -255,7 +255,7 @@
     el.classList.remove('price-pending');
     if(promoEligible(p)){
       el.classList.add('magelle-promo-price');
-      el.innerHTML='<del class="magelle-price-before">'+money(p.old_price_uah)+'</del><span class="magelle-price-after">'+money(p.price_uah)+'</span><span class="magelle-price-rebate">−25%</span>';
+      el.innerHTML='<del class="magelle-price-before">'+money(p.old_price_uah)+'</del><span class="magelle-price-after">'+money(p.price_uah)+'</span><span class="magelle-price-rebate">−15%</span>';
     }else{el.classList.remove('magelle-promo-price');el.textContent=money(p.price_uah)}
   };
   let activeProducts=new Map();
@@ -349,7 +349,7 @@
       total+=unit*item.qty;
       return '<div class="cart-line"><div class="cart-line-main"><b>'+escapeHtml(itemTitle(item,p))+'</b><small>'+escapeHtml((p.color?'Ваза: '+p.color+' · ':'')+item.sku)+' · '+money(unit)+'</small><div class="cart-qty"><button type="button" data-cart-dec="'+escapeHtml(item.sku)+'">−</button><span>'+escapeHtml(item.qty)+'</span><button type="button" data-cart-inc="'+escapeHtml(item.sku)+'">+</button></div></div><div class="cart-line-side"><b>'+money(unit*item.qty)+'</b><button type="button" data-cart-remove="'+escapeHtml(item.sku)+'">×</button></div></div>';
     }).join('');
-    const saleNote=eligibleQty(cart)>=2?'<p class="magelle-cart-sale-note">Black Friday · знижка 30% на готові композиції врахована</p>':'';
+    const saleNote=eligibleQty(cart)>=2?'<p class="magelle-cart-sale-note">Святкова пропозиція · знижка 20% на готові композиції врахована</p>':'';
     host.innerHTML=rows+saleNote+'<div class="cart-total"><span>Товари</span><b>'+money(total)+'</b></div><p class="checkout-note">Нова пошта — оплата доставки при отриманні за тарифами перевізника. Самовивіз — безкоштовно.</p><a class="btn dark wide cart-checkout" href="/checkout.html">Оформити замовлення</a>';
     host.querySelectorAll('[data-cart-remove]').forEach(btn=>btn.onclick=()=>setQty(btn.dataset.cartRemove,0));
     host.querySelectorAll('[data-cart-dec]').forEach(btn=>btn.onclick=()=>{const item=getCart().find(x=>x.sku===btn.dataset.cartDec);if(item)setQty(item.sku,item.qty-1)});

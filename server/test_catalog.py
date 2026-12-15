@@ -185,7 +185,7 @@ class CatalogTests(unittest.TestCase):
             status,model,_=self.request('/api/catalog')
             self.assertEqual(status,200)
             item=next(p for p in model['products'] if p['sku']==sku)
-            self.assertEqual(item['price_uah'],3150)
+            self.assertEqual(item['price_uah'],3570)
             self.assertEqual(item['old_price_uah'],4200)
             self.assertTrue(item['bf_promo'])
             self.assertTrue(model['promotion']['active'])
@@ -196,14 +196,14 @@ class CatalogTests(unittest.TestCase):
                 },cookie=False)
             single=order(1)
             self.assertEqual(single[0],201)
-            self.assertEqual(single[1]['total_uah'],3150)
+            self.assertEqual(single[1]['total_uah'],3570)
             pair=order(2)
             self.assertEqual(pair[0],201)
-            self.assertEqual(pair[1]['total_uah'],5880)
+            self.assertEqual(pair[1]['total_uah'],6720)
             row=self.request('/api/admin/orders')[1]
             latest=next(x for x in row if x['id']==pair[1]['order_id'])
-            self.assertEqual(latest['items'][0]['price_uah'],2940)
-            self.assertEqual(latest['total_uah'],5880)
+            self.assertEqual(latest['items'][0]['price_uah'],3360)
+            self.assertEqual(latest['total_uah'],6720)
         regular=self.request('/api/catalog')[1]
         item=next(p for p in regular['products'] if p['sku']==sku)
         self.assertEqual(item['price_uah'],4200)
@@ -215,10 +215,10 @@ class CatalogTests(unittest.TestCase):
         # Inspect the real function, not the usual mocked-out test baseline.
         original=self._baseline_promotion.temp_original
         k=ZoneInfo('Europe/Kyiv')
-        self.assertFalse(original(datetime(2026,11,22,23,59,tzinfo=k)))
-        self.assertTrue(original(datetime(2026,11,23,0,0,tzinfo=k)))
-        self.assertTrue(original(datetime(2026,11,29,23,59,tzinfo=k)))
-        self.assertFalse(original(datetime(2026,11,30,0,0,tzinfo=k)))
+        self.assertFalse(original(datetime(2026,12,14,23,59,tzinfo=k)))
+        self.assertTrue(original(datetime(2026,12,15,0,0,tzinfo=k)))
+        self.assertTrue(original(datetime(2026,12,31,23,59,tzinfo=k)))
+        self.assertFalse(original(datetime(2027,1,1,0,0,tzinfo=k)))
 
     def test_b2b_redirects_are_first_party_and_count_server_hits_not_human_clicks(self):
         links=link_tracking.list_links(self.db)
