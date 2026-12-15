@@ -144,8 +144,8 @@ def verify_live(new, after, delta):
     return key
 
 def submit(urls, key, report):
-    for offset in range(0, len(urls), 100):
-        batch = urls[offset:offset+100]
+    for offset in range(0, len(urls), 10000):
+        batch = urls[offset:offset+10000]
         payload = json.dumps({"host":HOST, "key":key, "keyLocation":SITE+"/"+KEYFILE,
                               "urlList":batch}).encode()
         code = None
@@ -191,8 +191,9 @@ def main():
         if args.dry_run:
             record["status"] = "dry_run"
         else:
+            key = verify_live(new, after, delta)
+            record["live_key_verified"] = True
             if urls:
-                key = verify_live(new, after, delta)
                 submit(urls, key, record)
             record["status"] = "accepted" if urls else "no_changes"
             (REPORT / "checkpoint.json").write_text(json.dumps({"host":HOST,"published_sha":new}))
