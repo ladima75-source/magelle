@@ -1,0 +1,53 @@
+name: IndexNow after successful Pages deployment
+on:
+  push:
+    branches: [main]
+  pull_request:
+    paths:
+      - 'ops/indexnow*'
+      - '.github/workflows/*indexnow*.yml'
+  schedule:
+    - cron: '23 3 * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: indexnow-${{ github.repository }}-${{ github.event_name == 'pull_request' && github.ref || 'production' }}
+  cancel-in-progress: false
+jobs:
+  notify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Validate change selection without submissions
+        run: |
+          python -m unittest discover -s ops -p test_indexnow_after_pages.py -v
+          python ops/indexnow_after_pages.py --dry-run
+      - name: Clear dry-run report
+        if: github.event_name != 'pull_request'
+        run: rm -rf indexnow-run
+      - name: Notify only after verified published Pages commit
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python ops/indexnow_after_pages.py
+      - name: Save checkpoint for next production run
+        if: success() && github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        uses: actions/upload-artifact@v4
+        with:
+          name: indexnow-checkpoint-v2
+          path: indexnow-run/checkpoint.json
+          if-no-files-found: error
+          retention-days: 90
+      - name: Save report even if request fails
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: indexnow-report-${{ github.run_id }}-${{ github.run_attempt }}
+          path: indexnow-run/report.json
+          if-no-files-found: ignore
+          retention-days: 90
