@@ -63,7 +63,7 @@
     const ribbon=document.createElement('aside');
     ribbon.className='magelle-bf-ribbon';
     ribbon.setAttribute('aria-label','Святкові знижки MaGelle');
-    ribbon.innerHTML='<a href="/catalog.html"><span class="magelle-holiday-track" aria-hidden="true"><span class="magelle-holiday-runner"><img class="holiday-deer" src="/media/holiday-reindeer.webp" alt=""><img class="holiday-santa" src="/media/holiday-santa.webp" alt=""><img class="holiday-sheep" src="/media/holiday-sheep.webp" alt=""></span></span><span class="magelle-bf-label">СВЯТКОВІ ЗНИЖКИ <i>MaGelle</i></span><span class="magelle-bf-offer"><strong>−15%</strong> на одну композицію <b>·</b> <strong>−20%</strong> від двох</span><span class="magelle-bf-end">До 31 грудня</span><span class="magelle-bf-cta">Обрати →</span></a>';
+    ribbon.innerHTML='<a href="/catalog.html"><span class="magelle-holiday-track" aria-hidden="true"><span class="magelle-holiday-runner"><img class="holiday-deer" src="/media/holiday-deer.svg" alt=""><img class="holiday-santa" src="/media/holiday-father.svg" alt=""><img class="holiday-sheep" src="/media/holiday-lamb.svg" alt=""></span></span><span class="magelle-bf-label">СВЯТКОВІ ЗНИЖКИ <i>MaGelle</i></span><span class="magelle-bf-offer"><strong>−15%</strong> на одну композицію <b>·</b> <strong>−20%</strong> від двох</span><span class="magelle-bf-end">До 31 грудня</span><span class="magelle-bf-cta">Обрати →</span></a>';
     const header=document.querySelector('.site-header');
     header.appendChild(ribbon);
     body.classList.add('magelle-bf-fixed');

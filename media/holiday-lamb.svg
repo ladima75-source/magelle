@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 88 62"><defs><style>
+.legA{animation:stride .46s ease-in-out infinite alternate;transform-box:fill-box;transform-origin:50% 5%}
+.legB{animation:stride .46s ease-in-out infinite alternate-reverse;transform-box:fill-box;transform-origin:50% 5%}
+@keyframes stride{from{transform:rotate(-24deg)}to{transform:rotate(24deg)}}
+@media(prefers-reduced-motion:reduce){.legA,.legB{animation:none}}
+</style></defs>
+<g stroke="#554238" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round">
+<g stroke="#b9926e" stroke-width="4" fill="none"><path class="legA" d="M26 40L23 54 30 57"/><path class="legB" d="M52 40L56 54 63 56"/></g>
+<path fill="#eee0be" d="M14 20Q8 10 20 10Q26 3 36 8Q46 2 53 11Q65 8 67 20Q76 30 64 38Q60 48 47 43Q37 49 28 42Q14 46 12 34Q3 31 14 20Z"/>
+<path fill="#c69d7a" d="M60 18Q70 13 78 20L83 29Q79 37 68 34L60 30Z"/><path fill="#d3ae8d" d="M64 22Q55 13 54 21Q57 27 64 27"/>
+<circle cx="76" cy="25" r="1.8" fill="#44332c" stroke="none"/><path d="M25 21q-5 5 2 9M40 16q-5 7 3 10M47 31q-5 6 3 8" fill="none" stroke="#c3ab82" stroke-width="1.6"/>
+</g></svg>

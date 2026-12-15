@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 104 100"><defs><style>
+.legA{animation:stride .46s ease-in-out infinite alternate;transform-box:fill-box;transform-origin:50% 5%}
+.legB{animation:stride .46s ease-in-out infinite alternate-reverse;transform-box:fill-box;transform-origin:50% 5%}
+@keyframes stride{from{transform:rotate(-24deg)}to{transform:rotate(24deg)}}
+@media(prefers-reduced-motion:reduce){.legA,.legB{animation:none}}
+</style></defs>
+<g stroke="#54342a" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+<path d="M40 40Q11 24 5 45Q0 65 17 72Q36 78 47 62Z" fill="#65745b"/>
+<path d="M15 43Q26 40 34 47" fill="none" stroke="#a1a88a"/>
+<g class="legB"><path d="M48 70L44 86 34 90" stroke="#943d36" stroke-width="10" fill="none"/><path d="M44 84L42 93 29 93Q25 89 34 85Z" fill="#3c302b"/></g>
+<g class="legA"><path d="M63 70L67 85 76 89" stroke="#a64c40" stroke-width="10" fill="none"/><path d="M66 85L66 94 84 94Q86 90 77 87Z" fill="#3c302b"/></g>
+<path d="M47 36Q64 32 73 49L76 72Q62 84 40 71L42 47Z" fill="#ad4a3d"/>
+<path d="M41 70Q58 78 77 70L76 77Q58 85 40 77Z" fill="#f5e5cc"/>
+<path d="M43 60Q59 65 74 59" stroke="#49362e" stroke-width="6"/><rect x="58" y="59" width="9" height="7" rx="1" fill="#e5bd71"/>
+<path d="M67 45L80 54 90 45" stroke="#a84a3c" stroke-width="12" fill="none"/><path d="M82 51L87 46" stroke="#f6e7cf" stroke-width="7"/><circle cx="92" cy="43" r="6" fill="#7b8b68"/>
+<path d="M47 15Q65 9 76 23L78 34 84 38 76 43Q72 55 56 49Q44 44 44 30Z" fill="#e7b18a"/>
+<path d="M49 31Q50 44 61 40Q71 37 77 44Q67 61 53 50Q43 44 44 33Z" fill="#f5e8d4"/>
+<circle cx="72" cy="28" r="2" fill="#49342b" stroke="none"/>
+<path d="M45 24Q36 10 50 4Q66 -2 77 17L78 24Z" fill="#a94a3e"/>
+<path d="M45 23Q61 17 78 22L79 29Q61 25 45 30Z" fill="#f5e8d4"/><circle cx="40" cy="9" r="6" fill="#f5e8d4"/>
+</g></svg>
