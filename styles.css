@@ -581,3 +581,15 @@ html:has(body.magelle-bf-fixed){scroll-padding-top:var(--magelle-bf-header-heigh
 @media(min-width:981px){
   body.magelle-bf-fixed .filters{top:calc(var(--magelle-bf-header-height,75px) + 19px)}
 }
+
+/* Holiday artwork: original MaGelle Reel characters, independent of price text. */
+.magelle-bf-ribbon{background:radial-gradient(circle at 12% 12%,#fff8e9 0%,transparent 45%),linear-gradient(110deg,#f4dfbe,#fff0da 48%,#e8c79c);color:#4b2925;box-shadow:0 8px 20px rgba(100,63,37,.12)}
+.magelle-bf-ribbon>a{gap:20px}
+.magelle-holiday-art{display:block;flex:0 0 180px;max-width:180px;overflow:hidden;border-radius:12px;line-height:0}
+.magelle-holiday-art video{display:block;width:100%;height:auto;pointer-events:none}
+.magelle-bf-label,.magelle-bf-label i,.magelle-bf-offer strong,.magelle-bf-end{color:#60352d}
+.magelle-bf-offer b{color:#a97547}
+.magelle-bf-cta{border-color:#936747;color:#60352d}
+.magelle-bf-ribbon a:hover .magelle-bf-cta{background:#60352d;color:#fff4e2}
+@media(max-width:1000px){.magelle-holiday-art{flex-basis:145px;max-width:145px}.magelle-bf-ribbon>a{gap:12px}}
+@media(max-width:650px){.magelle-bf-ribbon>a{grid-template-columns:minmax(0,1fr) auto;gap:4px 10px}.magelle-holiday-art{grid-column:1 / -1;grid-row:1;max-width:165px;justify-self:center}.magelle-bf-label{grid-row:2}.magelle-bf-offer{grid-row:3}.magelle-bf-cta{grid-row:2 / span 2}.magelle-bf-label{letter-spacing:.09em}}
