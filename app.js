@@ -63,11 +63,9 @@
     const ribbon=document.createElement('aside');
     ribbon.className='magelle-bf-ribbon';
     ribbon.setAttribute('aria-label','Святкові знижки MaGelle');
-    ribbon.innerHTML='<a href="/catalog.html"><span class="magelle-holiday-art" aria-hidden="true"><video autoplay muted loop playsinline disablepictureinpicture preload="none" poster="/media/holiday-procession.webp"><source src="/media/holiday-procession.webm" type="video/webm"></video></span><span class="magelle-bf-label">СВЯТКОВІ ЗНИЖКИ <i>MaGelle</i></span><span class="magelle-bf-offer"><strong>−15%</strong> на одну композицію <b>·</b> <strong>−20%</strong> від двох</span><span class="magelle-bf-end">До 31 грудня</span><span class="magelle-bf-cta">Обрати →</span></a>';
+    ribbon.innerHTML='<a href="/catalog.html"><span class="magelle-holiday-track" aria-hidden="true"><span class="magelle-holiday-runner"><img class="holiday-deer" src="/media/holiday-reindeer.webp" alt=""><img class="holiday-santa" src="/media/holiday-santa.webp" alt=""><img class="holiday-sheep" src="/media/holiday-sheep.webp" alt=""></span></span><span class="magelle-bf-label">СВЯТКОВІ ЗНИЖКИ <i>MaGelle</i></span><span class="magelle-bf-offer"><strong>−15%</strong> на одну композицію <b>·</b> <strong>−20%</strong> від двох</span><span class="magelle-bf-end">До 31 грудня</span><span class="magelle-bf-cta">Обрати →</span></a>';
     const header=document.querySelector('.site-header');
     header.appendChild(ribbon);
-    const holidayVideo=ribbon.querySelector('video');
-    if(holidayVideo && window.matchMedia('(prefers-reduced-motion: reduce)').matches){holidayVideo.removeAttribute('autoplay');holidayVideo.pause();holidayVideo.removeAttribute('loop');}
     body.classList.add('magelle-bf-fixed');
     const measure=()=>document.documentElement.style.setProperty('--magelle-bf-header-height',Math.ceil(header.getBoundingClientRect().height)+'px');
     measure();

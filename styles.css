@@ -582,14 +582,15 @@ html:has(body.magelle-bf-fixed){scroll-padding-top:var(--magelle-bf-header-heigh
   body.magelle-bf-fixed .filters{top:calc(var(--magelle-bf-header-height,75px) + 19px)}
 }
 
-/* Holiday artwork: original MaGelle Reel characters, independent of price text. */
-.magelle-bf-ribbon{background:radial-gradient(circle at 12% 12%,#fff8e9 0%,transparent 45%),linear-gradient(110deg,#f4dfbe,#fff0da 48%,#e8c79c);color:#4b2925;box-shadow:0 8px 20px rgba(100,63,37,.12)}
-.magelle-bf-ribbon>a{gap:20px}
-.magelle-holiday-art{display:block;flex:0 0 180px;max-width:180px;overflow:hidden;border-radius:12px;line-height:0}
-.magelle-holiday-art video{display:block;width:100%;height:auto;pointer-events:none}
-.magelle-bf-label,.magelle-bf-label i,.magelle-bf-offer strong,.magelle-bf-end{color:#60352d}
-.magelle-bf-offer b{color:#a97547}
-.magelle-bf-cta{border-color:#936747;color:#60352d}
-.magelle-bf-ribbon a:hover .magelle-bf-cta{background:#60352d;color:#fff4e2}
-@media(max-width:1000px){.magelle-holiday-art{flex-basis:145px;max-width:145px}.magelle-bf-ribbon>a{gap:12px}}
-@media(max-width:650px){.magelle-bf-ribbon>a{grid-template-columns:minmax(0,1fr) auto;gap:4px 10px}.magelle-holiday-art{grid-column:1 / -1;grid-row:1;max-width:165px;justify-self:center}.magelle-bf-label{grid-row:2}.magelle-bf-offer{grid-row:3}.magelle-bf-cta{grid-row:2 / span 2}.magelle-bf-label{letter-spacing:.09em}}
+/* Holiday procession: transparent original Reel characters in their own lane. */
+.magelle-bf-ribbon{overflow:hidden}
+.magelle-bf-ribbon>a{position:relative;padding-bottom:49px}
+.magelle-holiday-track{position:absolute;inset:auto 0 2px;height:43px;overflow:hidden;pointer-events:none}
+.magelle-holiday-runner{position:absolute;left:0;bottom:0;display:flex;flex-direction:row-reverse;align-items:flex-end;gap:12px;width:max-content;animation:holiday-cross 13s linear infinite;will-change:transform}
+.magelle-holiday-runner img{display:block;width:auto;height:40px;object-fit:contain;filter:drop-shadow(0 1px 2px #f8d5a466);animation:holiday-hop .65s ease-in-out infinite alternate}
+.magelle-holiday-runner .holiday-deer{height:41px;animation-delay:-.24s}
+.magelle-holiday-runner .holiday-sheep{height:22px;animation-delay:-.4s}
+@keyframes holiday-cross{from{transform:translateX(-210px)}to{transform:translateX(calc(min(1240px,100vw) + 35px))}}
+@keyframes holiday-hop{from{transform:translateY(0) rotate(-3deg)}to{transform:translateY(-5px) rotate(3deg)}}
+@media(max-width:650px){.magelle-bf-ribbon>a{padding-bottom:42px}.magelle-holiday-track{height:36px}.magelle-holiday-runner img,.magelle-holiday-runner .holiday-deer{height:32px}.magelle-holiday-runner .holiday-sheep{height:19px}.magelle-holiday-runner{gap:8px;animation-duration:9s}}
+@media(prefers-reduced-motion:reduce){.magelle-holiday-runner,.magelle-holiday-runner img{animation:none}.magelle-holiday-runner{left:50%;transform:translateX(-50%)}}
