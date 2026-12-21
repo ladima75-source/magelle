@@ -246,10 +246,16 @@
   const cartUnitPrice=(p,cart)=>promoEligible(p)&&eligibleQty(cart)>=2
     ?Math.round(Number(p.old_price_uah)*0.80)
     :Number(p?.price_uah||0);
+  // Display-only outage fallback. It never populates activeProducts or enables checkout.
+  let backupPrices=new Map(),backupMode=false,liveCatalogReady=false;
   const showPrice=(el,p)=>{
     if(!el)return;
     if(!p || !(Number(p.price_uah)>0)){
-      el.textContent='Ціну уточнюємо';el.classList.add('price-pending');el.classList.remove('magelle-promo-price');
+      const owner=el.closest('.design-variant-card,.design-variant-pdp,.product-card,.sku-card');
+      const sku=owner?.dataset.selectedSku||owner?.dataset.sku;
+      const cached=backupMode&&!liveCatalogReady?backupPrices.get(sku):null;
+      el.textContent=cached?'Орієнтовно '+money(cached)+' · уточніть ціну':'Ціну уточнюємо';
+      el.classList.add('price-pending');el.classList.remove('magelle-promo-price');
       return;
     }
     el.classList.remove('price-pending');
@@ -484,7 +490,7 @@
     price.classList.toggle('real-price',Number(p?.price_uah)>0);
     let badge=info.querySelector('.api-availability');
     if(!badge){badge=document.createElement('p');badge.className='api-availability';price.after(badge)}
-    badge.textContent=p?.status==='stock'?'В наявності':(p?.status==='preorder'?'Під замовлення'+(p.lead_time_days?' · '+p.lead_time_days+' дн.':''):'Недоступно');
+    badge.textContent=p?.status==='stock'?'В наявності':(p?.status==='preorder'?'Під замовлення'+(p.lead_time_days?' · '+p.lead_time_days+' дн.':''):(backupMode?'Наявність уточнюється':'Недоступно'));
     const cta=info.querySelector('.disabled-buy,[data-add-sku]');
     if(cta){
       if(p?.price_uah>0&&['stock','preorder'].includes(p.status)){
@@ -500,6 +506,15 @@
         cta.disabled=true;cta.classList.add('disabled-buy');cta.textContent='Доступність уточнюється';cta.onclick=null;
       }
     }
+    let contact=info.querySelector('.outage-order-contact');
+    if(backupMode&&!liveCatalogReady){
+      if(!contact&&cta){
+        contact=document.createElement('p');contact.className='outage-order-contact';
+        const link=document.createElement('a');link.href='tel:+380770179770';
+        link.textContent='Уточнити ціну та замовити: +380 77 017 97 70';
+        contact.append(link);cta.after(contact);
+      }
+    }else contact?.remove();
   }
 
   // Color URLs select a real variant on one canonical product-group page.
@@ -845,19 +860,69 @@
     document.dispatchEvent(new CustomEvent('magelle:cart-change'));
   }
 
-  async function loadProducts(){
+  function refreshBackupPrices(){
+    document.querySelectorAll('.product-card[data-sku]:not(.design-variant-card),.sku-card:not(.design-variant-card)')
+      .forEach(card=>showPrice(card.querySelector('.product-meta>b'),null));
+    document.querySelectorAll('.design-variant-card').forEach(card=>
+      renderDesignCard(card,card.dataset.color||card.dataset.defaultColor||'GRA',false,card.dataset.sourcePreview==='1'));
+    const info=document.querySelector('.design-variant-pdp');
+    if(info)applyPdpProduct(info,info.dataset.selectedSku,info.dataset.selectedBaseSku);
+  }
+
+  async function prepareBackupPrices(){
+    // The dated snapshot is intentionally short-lived; never treat it as current stock.
+    if(Date.now()>=Date.parse('2026-12-23T05:09:00Z'))return;
     try{
-      const modelResponse=await fetch(API_BASE+'/api/catalog',{headers:{Accept:'application/json'}});
+      const response=await fetch('/merchant.xml',{cache:'no-store'});
+      if(!response.ok)return;
+      const xml=new DOMParser().parseFromString(await response.text(),'application/xml');
+      if(xml.querySelector('parsererror'))return;
+      const ns='http://base.google.com/ns/1.0',prices=new Map();
+      for(const item of xml.querySelectorAll('item')){
+        const sku=item.getElementsByTagNameNS(ns,'id')[0]?.textContent?.trim();
+        const amount=item.getElementsByTagNameNS(ns,'price')[0]?.textContent?.trim();
+        if(sku&&/^\d+(?:\.\d{1,2})? UAH$/.test(amount||'')&&Number.parseFloat(amount)>0)
+          prices.set(sku,Number.parseFloat(amount));
+      }
+      if(!prices.size)return;
+      backupPrices=prices;
+      setTimeout(()=>{
+        if(liveCatalogReady)return;
+        backupMode=true;
+        const banner=document.createElement('p');
+        banner.className='outage-price-notice';
+        banner.style.cssText='margin:1rem auto;padding:12px 18px;max-width:1100px;background:#f6f0e8;text-align:center;';
+        banner.textContent='Тимчасовий збій: ціни орієнтовні, наявність і замовлення уточнюйте за телефоном +380 77 017 97 70.';
+        (document.querySelector('.site-header')||document.body.firstElementChild)?.after(banner);
+        refreshBackupPrices();
+      },4000);
+    }catch(_){}
+  }
+  function useLiveCatalog(){
+    liveCatalogReady=true;backupMode=false;
+    document.querySelector('.outage-price-notice')?.remove();
+  }
+
+  let loadingProducts=false;
+  async function loadProducts(){
+    if(loadingProducts||liveCatalogReady)return;
+    loadingProducts=true;
+    const controller=new AbortController();
+    const timer=setTimeout(()=>controller.abort(),12000);
+    try{
+      const modelResponse=await fetch(API_BASE+'/api/catalog',{headers:{Accept:'application/json'},signal:controller.signal});
       if(modelResponse.ok){
         const model=await modelResponse.json();
         if(Array.isArray(model.designs))model.designs=model.designs.map(localizeCatalogRecord);
         if(Array.isArray(model.products))model.products=model.products.map(localizeCatalogRecord);
-        if(model.enabled){catalogModel=model;hydrateCatalog(model);annotateGalleryChoices();applyProductData(model.products);document.dispatchEvent(new CustomEvent('magelle:cart-change'));return;}
+        if(model.enabled){useLiveCatalog();catalogModel=model;hydrateCatalog(model);annotateGalleryChoices();applyProductData(model.products);document.dispatchEvent(new CustomEvent('magelle:cart-change'));return;}
       }
-      const r=await fetch(API_BASE+'/api/products',{headers:{Accept:'application/json'}});
+      const r=await fetch(API_BASE+'/api/products',{headers:{Accept:'application/json'},signal:controller.signal});
       if(!r.ok)return;
-      applyProductData((await r.json()).map(localizeCatalogRecord));
-    }catch(_){}
+      const products=await r.json();
+      if(!Array.isArray(products))return;
+      useLiveCatalog();applyProductData(products.map(localizeCatalogRecord));
+    }catch(_){}finally{clearTimeout(timer);loadingProducts=false;}
   }
 
   function variantButtons(variants,kind){
@@ -926,5 +991,7 @@
   initDesignPdp();
   updateCartCount();
   renderCart();
+  prepareBackupPrices();
   loadProducts();
+  setInterval(()=>{if(!liveCatalogReady)loadProducts()},60000);
 })();
