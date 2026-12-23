@@ -36,11 +36,52 @@
     }
   }
 
+  function photos(product) {
+    return [...new Set((Array.isArray(product?.photo_urls) ? product.photo_urls : [])
+      .filter(url => typeof url === 'string' && /^https:\/\/(?:api\.)?magelle\.com\.ua\/(?:media|uploads)\//.test(url)))];
+  }
+  function updateGallery(product) {
+    const gallery = document.querySelector('[data-gallery]');
+    const main = gallery?.querySelector('#product-main-image');
+    const thumbs = gallery?.querySelector('.thumbs');
+    const images = photos(product);
+    if (!main || !thumbs || !images.length) return;
+    const signature = JSON.stringify(images);
+    if (gallery.dataset.productPhotos === signature) return;
+    gallery.dataset.productPhotos = signature;
+    thumbs.replaceChildren(...images.map((url, index) => {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'photo-thumb' + (index === 0 ? ' active' : '');
+      button.dataset.gallerySrc = url;
+      button.setAttribute('aria-label', 'Фото ' + (index + 1));
+      const img = document.createElement('img');
+      img.src = url;
+      img.alt = (product.title_ua || 'MaGelle') + ' — фото ' + (index + 1);
+      img.loading = 'lazy';
+      img.decoding = 'async';
+      button.append(img);
+      return button;
+    }));
+    main.removeAttribute('srcset');
+    main.src = images[0];
+    const nav = gallery.querySelector('.gallery-nav');
+    if (nav) nav.hidden = images.length < 2;
+    gallery.classList.toggle('has-multiple-photos', images.length > 1);
+    thumbs.hidden = images.length < 2;
+  }
+
   function refresh() {
     const products = store.getProducts();
     document.querySelectorAll('.new-arrival-card').forEach(card => {
       const status = card.querySelector('[data-card-stock]');
       const product = products.get(card.dataset.sku);
+      const cover = photos(product)[0];
+      const image = card.querySelector('.product-photo img');
+      if (cover && image && image.getAttribute('src') !== cover) {
+        image.removeAttribute('srcset');
+        image.src = cover;
+      }
       if (status) status.textContent = product?.status === 'stock' ? 'В наявності'
         : product?.status === 'preorder' ? 'Під замовлення' : '';
       // Support pages cached before standalone cards gained data-sku.
@@ -54,6 +95,7 @@
     if (!sku || !info) return;
     const product = products.get(sku);
     price(info.querySelector('.new-product-price'), product);
+    updateGallery(product);
     const contact = info.querySelector('a.new-product-contact');
     if (!contact) return;
     let button = info.querySelector('[data-new-add]');
