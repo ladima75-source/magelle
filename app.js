@@ -148,7 +148,7 @@
       document.querySelectorAll('.family-block').forEach(section=>{
         section.hidden=![...section.querySelectorAll('.filter-item')].some(x=>!x.hidden);
       });
-      if(count) count.textContent=shown+(shown===1?' позиція':' позицій');
+      if(count){const form=new Intl.PluralRules('uk').select(shown);count.textContent=shown+' '+(form==='one'?'позиція':form==='few'?'позиції':'позицій');}
     };
     [size,color,collection].forEach(el=>{
       if(!el)return;
