@@ -5,7 +5,8 @@
     '/novynka-vykhor.html': 'MG-OF-VYK-ONE',
     '/novynka-dialog.html': 'MG-AS-DIA-ONE',
     '/novynka-polumia.html': 'MG-SF-POL-ONE',
-    '/novynka-mandrivka.html': 'MG-OF-MAN-ONE'
+    '/novynka-mandrivka.html': 'MG-OF-MAN-ONE',
+    '/novynka-tysha.html': 'MG-SF-TYSH-ONE'
   };
   const store = window.MaGelleStore;
   if (!store) return;
@@ -13,6 +14,7 @@
   function price(el, product) {
     if (!el) return;
     el.replaceChildren();
+    el.classList.remove('magelle-promo-price');
     if (!product || !(Number(product.price_uah) > 0)) {
       el.textContent = 'Ціну та наявність уточнюйте';
       return;
@@ -30,7 +32,6 @@
       el.classList.add('magelle-promo-price');
       el.append(before, after, rebate);
     } else {
-      el.classList.remove('magelle-promo-price');
       el.textContent = store.money(product.price_uah);
     }
   }
@@ -38,16 +39,22 @@
   function refresh() {
     const products = store.getProducts();
     document.querySelectorAll('.new-arrival-card').forEach(card => {
-      const link = card.querySelector('a[href]');
-      const sku = link && skus[new URL(link.href, location.href).pathname];
-      if (sku) price(card.querySelector('.product-meta b'), products.get(sku));
+      const status = card.querySelector('[data-card-stock]');
+      const product = products.get(card.dataset.sku);
+      if (status) status.textContent = product?.status === 'stock' ? 'В наявності'
+        : product?.status === 'preorder' ? 'Під замовлення' : '';
+      // Support pages cached before standalone cards gained data-sku.
+      if (!card.dataset.sku) {
+        const path = card.querySelector('a[href]')?.pathname;
+        if (skus[path]) price(card.querySelector('.product-meta b'), products.get(skus[path]));
+      }
     });
     const sku = skus[location.pathname];
     const info = document.querySelector('.new-product-info');
     if (!sku || !info) return;
     const product = products.get(sku);
     price(info.querySelector('.new-product-price'), product);
-    const contact = info.querySelector('.new-product-contact');
+    const contact = info.querySelector('a.new-product-contact');
     if (!contact) return;
     let button = info.querySelector('[data-new-add]');
     let availability = info.querySelector('[data-new-availability]');
@@ -61,16 +68,15 @@
     if (!availability) {
       availability = document.createElement('p');
       availability.dataset.newAvailability = '';
-      contact.before(availability);
+      info.querySelector('.new-product-price').after(availability);
     }
     availability.textContent = product.status === 'stock' ? 'В наявності' : 'Під замовлення';
     if (!button) {
       button = document.createElement('button');
       button.type = 'button';
-      button.className = 'new-product-contact';
+      button.className = 'btn dark';
       button.dataset.newAdd = '';
-      button.textContent = 'Додати до кошика';
-      contact.before(button);
+      availability.after(button);
       button.addEventListener('click', () => {
         const current = store.getProducts().get(sku);
         if (!current || !(Number(current.price_uah) > 0) || !['stock', 'preorder'].includes(current.status)) return;
@@ -88,6 +94,7 @@
         document.querySelector('.cart-button')?.click();
       });
     }
+    button.textContent = 'Додати до кошика';
     contact.textContent = 'Уточнити деталі';
   }
   document.addEventListener('magelle:cart-change', refresh);
