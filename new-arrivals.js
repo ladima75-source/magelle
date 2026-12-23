@@ -118,7 +118,9 @@
       button.type = 'button';
       button.className = 'btn dark';
       button.dataset.newAdd = '';
-      availability.after(button);
+      const anchor = info.querySelector('[data-new-buy-anchor]') || availability;
+      if (anchor !== availability) button.classList.add('wide');
+      anchor.after(button);
       button.addEventListener('click', () => {
         const current = store.getProducts().get(sku);
         if (!current || !(Number(current.price_uah) > 0) || !['stock', 'preorder'].includes(current.status)) return;
