@@ -664,7 +664,9 @@
       const sourcePhotos=(d?.source_color===code&&d?.source_photo_urls?.length)?d.source_photo_urls:staticSourcePhotos;
       const apiPhotos=sourcePhotos.length?sourcePhotos:(variant?.photo_urls?.length?variant.photo_urls:[]);
       const rawPhotos=((info.dataset.designCode==="KAR" || (familyCode(info)==="SF" && info.dataset.designCode==="BUR")) && staticVariantSrc && code!=="CHO")?[staticVariantSrc]:(apiPhotos.length?[...apiPhotos]:staticVariantSrc?[staticVariantSrc]:[]);
+      const dimensionPhoto=gallery.dataset.dimensionPhoto||'';
       const photos=[...new Set(rawPhotos.map(u=>optimizedImageSrc(u,1600)))];
+      if(photos.length&&dimensionPhoto&&!photos.includes(dimensionPhoto))photos.push(dimensionPhoto);
       const main=document.getElementById('product-main-image'),ph=document.getElementById('design-photo-placeholder');
       if(main){main.hidden=!photos.length;if(photos.length)applyResponsiveImage(main,photos[0],pdpImageSizes());}
       if(ph){ph.hidden=!!photos.length;const label=ph.querySelector('strong');if(label)label.textContent=color.label;}
@@ -672,7 +674,7 @@
       gallery.classList.toggle('single-photo',photos.length<=1);
       if(thumbs){
         thumbs.hidden=false;
-        thumbs.innerHTML=photos.map((src,i)=>`<button type="button" class="photo-thumb ${i===0?'active':''}" data-catalog-photo="${escapeHtml(src)}"><img src="${escapeHtml(galleryThumbSrc(src))}" loading="lazy" decoding="async" alt="${escapeHtml(color.label)} · фото ${i+1}"></button>`).join('');
+        thumbs.innerHTML=photos.map((src,i)=>`<button type="button" class="photo-thumb ${i===0?'active':''}" data-catalog-photo="${escapeHtml(src)}"><img src="${escapeHtml(galleryThumbSrc(src))}" loading="lazy" decoding="async" alt="${escapeHtml(src===dimensionPhoto?(gallery.dataset.dimensionLabel||'Габарити композиції'):(color.label+' · фото '+(i+1)))}"></button>`).join('');
         thumbs.style.display=photos.length>1?'':'none';
         const first=thumbs.querySelector('[data-catalog-photo]');
         if(first)setGalleryButton(gallery,first);
@@ -680,7 +682,7 @@
       refreshGalleryNav(gallery);
       const desc=info.querySelector('.product-description');if(desc)desc.textContent=variant?.description_ua||d?.description_ua||'';
       let specs=document.querySelector('.catalog2-specs');if(!specs){specs=document.createElement('div');specs.className='catalog2-specs';info.append(specs);}
-      const values=[['Габарити',variant?.dimensions||d?.dimensions],['Склад',variant?.composition||d?.composition]];
+      const values=[['Габарити',info.querySelector('.product-dimensions')?'':(variant?.dimensions||d?.dimensions)],['Склад',variant?.composition||d?.composition]];
       specs.innerHTML='<dl>'+values.filter(([,v])=>v).map(([k,v])=>`<dt>${k}</dt><dd>${escapeHtml(v)}</dd>`).join('')+'</dl>';
       const oldSpecs=document.querySelector('.specs-section');if(oldSpecs)oldSpecs.hidden=true;
     }else if(gallery){
