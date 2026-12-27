@@ -1,6 +1,7 @@
 (() => {
   'use strict';
   const skus = {
+    '/novynka-impuls.html': 'MG-AS-IMP-ONE',
     '/novynka-hai.html': 'MG-OF-HAI-ONE',
     '/novynka-vykhor.html': 'MG-OF-VYK-ONE',
     '/novynka-dialog.html': 'MG-AS-DIA-ONE',
