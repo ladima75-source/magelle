@@ -37,7 +37,7 @@
 })();
 
 (() => {
-  const API_BASE='https://api.magelle.com.ua';
+  const API_BASE=location.hostname==='staging.magelle.com.ua'?'https://api-staging.magelle.com.ua':'https://api.magelle.com.ua';
   const CART_KEY='magelle_cart_v1';
   const COLORS={
     GRA:{label:'Графіт',swatch:'gra'},

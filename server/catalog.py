@@ -11,7 +11,10 @@ import uuid
 from datetime import datetime
 from zoneinfo import ZoneInfo
 from contextlib import contextmanager
-from urllib.parse import urlsplit, unquote
+from urllib.parse import urlsplit, unquote, parse_qs
+import nova_poshta_directory as np_directory
+import liqpay_ledger as lp_ledger
+import liqpay_checkout as lp
 from pathlib import Path
 
 STATES = {'draft', 'active', 'hidden', 'archived', 'deleted'}
@@ -110,7 +113,9 @@ def migrate(con):
         'order_items': {'product_id': 'TEXT', 'snapshot_json': 'TEXT'},
             'orders': {'ga4_client_id': 'TEXT', 'ga4_purchase_sent_at': 'TEXT',
                        'ga4_purchase_claimed_at': 'TEXT', 'contact_channel': "TEXT NOT NULL DEFAULT ''",
-                       'delivery_method': "TEXT NOT NULL DEFAULT ''", 'shipping_uah': 'INTEGER'},
+                       'delivery_method': "TEXT NOT NULL DEFAULT ''", 'shipping_uah': 'INTEGER',
+                       'delivery_city_ref': 'TEXT', 'delivery_branch_ref': 'TEXT',
+                       'payment_method': "TEXT NOT NULL DEFAULT 'bank_transfer'"},
         }
         for table, fields in additions.items():
             present = {r['name'] for r in con.execute('PRAGMA table_info(' + table + ')')}
@@ -162,6 +167,7 @@ def migrate(con):
         for code, title, color in [('GRA','Графіт','#202020'),('MLK','Молочний','#EEE7D4'),
                                    ('WHT','Білий','#FFFFFF'),('SND','Пісочний','#C2B29A'),('CHO','Шоколад','#1D0E07')]:
             con.execute('INSERT OR IGNORE INTO colors(code,title_ua,hex) VALUES(?,?,?)', (code,title,color))
+        con.execute(lp_ledger.SCHEMA)
         rename_catalog_series(con)
         repair_legacy_design_routes(con)
         con.commit()
@@ -433,10 +439,44 @@ def require_write(environ, actor, secret, level=2):
 
 DELIVERY_PRICES = {'nova_poshta': None, 'pickup': 0}  # Carrier collects variable delivery fees; not included in invoice.
 
+def np_directory_enabled():
+    return os.getenv('MAGELLE_NP_DIRECTORY','0')=='1'
+
+
 def route(environ, db, secret, admin_password, body_json, notify):
     method,path = environ['REQUEST_METHOD'],unquote(environ.get('PATH_INFO','/'))
     if path == '/api/order-policy' and method == 'GET':
-        return 200,{'delivery_prices_uah':DELIVERY_PRICES,'delivery_payment':{'nova_poshta':'carrier_on_receipt','pickup':'none'},'payment':'bank_transfer_prepayment'},[]
+        return 200,{'delivery_prices_uah':DELIVERY_PRICES,'delivery_payment':{'nova_poshta':'carrier_on_receipt','pickup':'none'},'payment':'bank_transfer_prepayment','nova_poshta_directory':np_directory_enabled(),'liqpay_sandbox':lp_ledger.sandbox_config() is not None},[]
+    if path in ('/api/delivery/cities','/api/delivery/branches') and method=='GET':
+        if not np_directory_enabled(): raise ApiError('directory_unavailable',503)
+        raw=environ.get('QUERY_STRING','')
+        if len(raw)>600: raise ApiError('invalid_directory_query')
+        try:
+            q=parse_qs(raw, max_num_fields=3)
+            if any(len(v)!=1 for v in q.values()): raise ApiError('invalid_directory_query')
+            param=lambda k,default='':q.get(k,[default])[0]
+            if path.endswith('/cities'):
+                if set(q)-{'q','page'}: raise ApiError('invalid_directory_query')
+                result=np_directory.cities(param('q'),param('page','1'))
+            else:
+                if set(q)-{'city_ref','number','page'}: raise ApiError('invalid_directory_query')
+                result=np_directory.branches(param('city_ref'),param('number'),param('page','1'))
+            return 200,result,[]
+        except np_directory.DirectoryError as err:
+            raise ApiError(str(err),503 if str(err)=='directory_unavailable' else 400) from None
+    if path in ('/api/payments/liqpay/callback','/api/payments/liqpay/status') and method=='POST':
+        config=lp_ledger.sandbox_config()
+        if config is None: raise ApiError('not_found',404)
+        try:
+            if path.endswith('/callback'):
+                data,signature=lp_ledger.parse_callback(environ)
+                with transaction(db) as con:
+                    return 200,lp_ledger.callback(con,config,data,signature),[]
+            token=body_json(environ).get('token')
+            with transaction(db) as con:
+                return 200,lp_ledger.status(con,token),[]
+        except lp.PaymentError as err:
+            raise ApiError(str(err),400) from None
     if path == '/api/catalog' and method == 'GET':
         with transaction(db) as con:
             return 200,catalog(con,True),[]
@@ -447,6 +487,10 @@ def route(environ, db, secret, admin_password, body_json, notify):
         return 200,{'ok':True,'service':'magelle-admin','version':'2.0.0'},[]
     if path == '/api/orders' and method == 'POST':
         data=body_json(environ)
+        payment_method=text(data,'payment_method',25) or 'bank_transfer'
+        if payment_method not in ('bank_transfer','liqpay_sandbox'): raise ApiError('invalid_payment_method')
+        lp_config=lp_ledger.sandbox_config() if payment_method=='liqpay_sandbox' else None
+        if payment_method=='liqpay_sandbox' and lp_config is None: raise ApiError('payment_unavailable',503)
         name=text(data,'customer_name',200,True); phone=normalize_ua_phone(text(data,'phone',40,True))
         contact_channel=text(data,'contact_channel',20)
         if contact_channel not in {'','viber','telegram','whatsapp','sms','phone'}:
@@ -455,11 +499,25 @@ def route(environ, db, secret, admin_password, body_json, notify):
         if delivery_method not in DELIVERY_PRICES:
             raise ApiError('invalid_delivery_method')
         shipping=DELIVERY_PRICES[delivery_method]
-        delivery=text(data,'delivery',3000,delivery_method=='nova_poshta')
+        city_ref=branch_ref=None
+        delivery_mode=text(data,'delivery_mode',20)
+        if delivery_mode not in ('','manual','branch'): raise ApiError('invalid_delivery_mode')
         if delivery_method=='pickup':
+            if delivery_mode=='branch' or data.get('delivery_city_ref') or data.get('delivery_branch_ref'):
+                raise ApiError('invalid_delivery_mode')
             delivery='Самовивіз, Дніпро'
+        elif delivery_mode=='branch':
+            if not np_directory_enabled(): raise ApiError('directory_unavailable',503)
+            try:
+                city,branch=np_directory.resolve(data.get('delivery_city_ref'),data.get('delivery_branch_ref'))
+            except np_directory.DirectoryError as err:
+                raise ApiError(str(err),503 if str(err)=='directory_unavailable' else 400) from None
+            city_ref,branch_ref=city['ref'],branch['ref']
+            delivery='Нова пошта: '+city['name']+', '+branch['label']
         else:
-            delivery='Нова пошта: '+delivery
+            if data.get('delivery_city_ref') or data.get('delivery_branch_ref'):
+                raise ApiError('invalid_delivery_mode')
+            delivery='Нова пошта: '+text(data,'delivery',3000,True)
         client_id=str(data.get('analytics_client_id') or '')[:120]
         if not re.fullmatch(r'[0-9]{1,30}\.[0-9]{1,30}',client_id): client_id=''
         items=data.get('items')
@@ -491,14 +549,24 @@ def route(environ, db, secret, admin_password, body_json, notify):
                 total+=qty*price
             subtotal=total
             total=subtotal
+            if lp_config and any(p['status']!='stock' for _,_,p,_ in selected):
+                raise ApiError('preorder_requires_confirmation',409)
             if 'expected_total_uah' in data and (type(data['expected_total_uah']) is not int or data['expected_total_uah']!=total):
                 raise ApiError('order_total_changed',409)
-            cur=con.execute('INSERT INTO orders(customer_name,phone,email,delivery,comment,total_uah,ga4_client_id,contact_channel,delivery_method,shipping_uah) VALUES(?,?,?,?,?,?,?,?,?,?)',
-                            (name,phone,text(data,'email',300),delivery,text(data,'comment',3000),total,client_id,contact_channel,delivery_method,shipping))
+            cur=con.execute('INSERT INTO orders(customer_name,phone,email,delivery,comment,total_uah,ga4_client_id,contact_channel,delivery_method,shipping_uah,delivery_city_ref,delivery_branch_ref,payment_method) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)',
+                            (name,phone,text(data,'email',300),delivery,text(data,'comment',3000),total,client_id if not lp_config else '',contact_channel,delivery_method,shipping,city_ref,branch_ref,payment_method))
             oid=cur.lastrowid
             con.executemany('INSERT INTO order_items(order_id,sku,qty,price_uah,family,design,size,vase_color,base_sku,product_id,snapshot_json) VALUES(?,?,?,?,?,?,?,?,?,?,?)',[(oid,*x) for x in clean])
-        notify(oid)
-        return 201,{'ok':True,'order_id':oid,'order_number':public_order_number(oid),'total_uah':total,'subtotal_uah':subtotal,'shipping_uah':shipping,'delivery_method':delivery_method},[]
+            payment=None
+            if lp_config:
+                try:
+                    payment=lp_ledger.create(con,lp_config,oid,public_order_number(oid),total*100)
+                except lp.PaymentError:
+                    raise ApiError('payment_unavailable',503) from None
+        if not lp_config: notify(oid)
+        response={'ok':True,'order_id':oid,'order_number':public_order_number(oid),'total_uah':total,'subtotal_uah':subtotal,'shipping_uah':shipping,'delivery_method':delivery_method}
+        if payment: response['payment']=payment
+        return 201,response,[]
     if path == '/api/admin/login' and method == 'POST':
         data=body_json(environ); name=data.get('username') or 'owner'; password=data.get('password','')
         if not isinstance(name,str) or not isinstance(password,str) or len(password)>1000: raise ApiError('invalid_credentials',401)

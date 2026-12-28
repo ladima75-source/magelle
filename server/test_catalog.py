@@ -118,6 +118,88 @@ class CatalogTests(unittest.TestCase):
         old=next(o for o in self.request('/api/admin/orders')[1] if o['id']==1)
         self.assertIsNone(old['shipping_uah'])
         self.assertEqual(old['total_uah'],4200)
+    def test_np_branch_checked_and_persisted(self):
+        sku=self.first_product()['sku']
+        data={'customer_name':'QA','phone':'0501234567','items':[{'sku':sku,'qty':1}],
+              'delivery_method':'nova_poshta','delivery_mode':'branch','delivery_city_ref':'fake-city',
+              'delivery_branch_ref':'fake-branch','delivery':'Untrusted text','expected_total_uah':4200}
+        with patch.dict(os.environ,{'MAGELLE_NP_DIRECTORY':'1'}), patch.object(catalog.np_directory,'resolve',return_value=({'ref':'fake-city','name':'Дніпро'},{'ref':'fake-branch','label':'Відділення №1'})) as resolver:
+            self.assertTrue(self.request('/api/order-policy',cookie=False)[1]['nova_poshta_directory'])
+            status,result,_=self.request('/api/orders','POST',data,cookie=False)
+            self.assertEqual(status,201)
+            resolver.assert_called_once_with('fake-city','fake-branch')
+            order=next(o for o in self.request('/api/admin/orders')[1] if o['id']==result['order_id'])
+            self.assertEqual(order['delivery_city_ref'],'fake-city')
+            self.assertEqual(order['delivery_branch_ref'],'fake-branch')
+            self.assertEqual(order['delivery'],'Нова пошта: Дніпро, Відділення №1')
+            self.assertEqual(order['payment_status'],'unpaid')
+            self.assertEqual(order['total_uah'],4200)
+            self.assertIsNone(order['shipping_uah'])
+        with patch.dict(os.environ,{'MAGELLE_NP_DIRECTORY':'0'}):
+            self.assertEqual(self.request('/api/orders','POST',data,cookie=False)[0],503)
+        with patch.dict(os.environ,{'MAGELLE_NP_DIRECTORY':'1'}),patch.object(catalog.np_directory,'resolve',side_effect=catalog.np_directory.DirectoryError('branch_unavailable')):
+            self.assertEqual(self.request('/api/orders','POST',data,cookie=False)[0],400)
+        self.assertEqual(self.request('/api/orders','POST',{**data,'delivery_method':'pickup'},cookie=False)[0],400)
+
+    def test_np_manual_and_pickup_preserved(self):
+        sku=self.first_product()['sku']
+        data={'customer_name':'QA','phone':'0501234567','items':[{'sku':sku,'qty':1}],
+              'delivery_method':'nova_poshta','delivery_mode':'manual','delivery':'QA manual'}
+        with patch.dict(os.environ,{'MAGELLE_NP_DIRECTORY':'1'}):
+            status,res,_=self.request('/api/orders','POST',data,cookie=False)
+            self.assertEqual(status,201)
+            order=next(o for o in self.request('/api/admin/orders')[1] if o['id']==res['order_id'])
+            self.assertIsNone(order['delivery_city_ref'])
+            self.assertIsNone(order['delivery_branch_ref'])
+            self.assertEqual(order['delivery'],'Нова пошта: QA manual')
+
+    def test_liqpay_sandbox_ledger_no_paid_or_ga4(self):
+        import base64, hashlib
+        import liqpay_checkout as lp
+        import liqpay_ledger as ledger
+        sku=self.first_product()['sku']
+        data={'customer_name':'QA','phone':'0501234567','items':[{'sku':sku,'qty':1}],
+              'delivery_method':'pickup','payment_method':'liqpay_sandbox','expected_total_uah':4200}
+        env={'MAGELLE_ENVIRONMENT':'staging','MAGELLE_LIQPAY_SANDBOX':'1',
+             'MAGELLE_LIQPAY_PUBLIC_KEY':'sandbox_test','MAGELLE_LIQPAY_PRIVATE_KEY':'test_key',
+             'MAGELLE_LIQPAY_CALLBACK_URL':'https://api-staging.magelle.com.ua/api/payments/liqpay/callback',
+             'MAGELLE_LIQPAY_RETURN_URL':'https://staging.magelle.com.ua/checkout-result.html'}
+        with patch.dict(os.environ,env):
+            self.assertTrue(self.request('/api/order-policy',cookie=False)[1]['liqpay_sandbox'])
+            status,result,_=self.request('/api/orders','POST',data,cookie=False)
+            self.assertEqual(status,201)
+            payment=result['payment']
+            body=json.loads(base64.b64decode(payment['form']['data']))
+            self.assertEqual(body['amount'],'4200.00')
+            self.assertEqual(body['sandbox'],1)
+            token=payment['status_token']
+            self.assertEqual(self.request('/api/payments/liqpay/status','POST',{'token':token},cookie=False)[1]['state'],'created')
+            cfg=ledger.sandbox_config()
+            with self.db() as con:
+                att=con.execute('SELECT * FROM liqpay_attempts WHERE order_id=?',(result['order_id'],)).fetchone()
+                self.assertEqual(att['status_token_hash'],hashlib.sha256(token.encode()).hexdigest())
+                payload={**body,'payment_id':123456,'status':'sandbox'}
+                encoded=lp.b64(json.dumps(payload).encode())
+                sig=lp.sign(cfg.private_key,encoded)
+                self.assertEqual(ledger.callback(con,cfg,encoded,sig)['state'],'sandbox_success')
+                self.assertEqual(ledger.callback(con,cfg,encoded,sig)['state'],'sandbox_success')
+                with self.assertRaises(lp.PaymentError):
+                    ledger.callback(con,cfg,encoded,'invalid')
+                row=con.execute('SELECT * FROM orders WHERE id=?',(result['order_id'],)).fetchone()
+                self.assertEqual(row['payment_status'],'unpaid')
+                self.assertFalse(row['ga4_client_id'])
+                self.assertIsNone(row['ga4_purchase_sent_at'])
+            self.assertEqual(self.request('/api/payments/liqpay/status','POST',{'token':token},cookie=False)[1]['state'],'sandbox_success')
+            self.assertEqual(self.request('/api/orders','POST',{**data,'expected_total_uah':1},cookie=False)[0],409)
+            with self.db() as con:
+                con.execute("UPDATE products SET status='preorder' WHERE sku=?",(sku,))
+            self.assertEqual(self.request('/api/orders','POST',data,cookie=False)[0],409)
+        with patch.dict(os.environ,{'MAGELLE_ENVIRONMENT':'production','MAGELLE_LIQPAY_SANDBOX':'1'}):
+            self.assertFalse(self.request('/api/order-policy',cookie=False)[1]['liqpay_sandbox'])
+            self.assertEqual(self.request('/api/orders','POST',data,cookie=False)[0],503)
+        with patch.dict(os.environ,{**env,'MAGELLE_LIQPAY_PUBLIC_KEY':'live_key'}):
+            self.assertFalse(self.request('/api/order-policy',cookie=False)[1]['liqpay_sandbox'])
+
     def test_order_contact_channel(self):
         sku=self.first_product()['sku']
         payload={'customer_name':'QA','phone':'0501234567','items':[{'sku':sku,'qty':1}]}

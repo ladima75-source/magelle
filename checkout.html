@@ -1,4 +1,4 @@
-<!doctype html><html lang="uk"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Оформлення замовлення — MaGelle</title><meta name="robots" content="noindex,nofollow"><meta name="theme-color" content="#171715"><link rel="stylesheet" href="/styles.css?v=5.3"><script src="/media/optimized-image-map.js" defer></script><script src="/app.js?v=7.1" defer></script><link rel="stylesheet" href="/site-menu.css?v=2"></head><body>
+<!doctype html><html lang="uk"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Оформлення замовлення — MaGelle</title><meta name="robots" content="noindex,nofollow"><meta name="theme-color" content="#171715"><link rel="stylesheet" href="/styles.css?v=5.3"><script src="/media/optimized-image-map.js" defer></script><script src="/app.js?v=7.1" defer></script><script src="/checkout-directory.js?v=1" defer></script><link rel="stylesheet" href="/site-menu.css?v=2"></head><body>
 <header class="site-header"><div class="shell header-inner"><a class="brand" href="/"><strong>MaGelle</strong><small>краса в деталях</small></a><button class="menu-button" type="button" aria-controls="nav" aria-expanded="false">Меню</button><nav class="site-nav" id="nav"><a href="/">Головна</a><a href="/catalog.html">Каталог</a><a href="/#interior">Інтер'єрні рішення</a><a href="/#about">Про бренд</a><a href="/delivery.html">Доставка</a><a href="/payment.html">Оплата</a><a href="/contacts.html">Контакти</a></nav><div class="header-actions"><button class="icon-btn cart-button">▢<span id="cart-count">0</span></button></div></div></header>
 <main class="checkout-page"><div class="shell"><div class="breadcrumbs"><a href="/">Головна</a><span>›</span><a href="/catalog.html">Каталог</a><span>›</span><b>Оформлення</b></div>
 <div class="checkout-layout">
@@ -9,7 +9,22 @@
 <label>Зручний спосіб зв’язку<select name="contact_channel" required style="width:100%;border:1px solid #d8ccbc;background:#fff;padding:12px;color:#342f29" aria-describedby="contact-hint"><option value="" selected disabled>Оберіть спосіб зв’язку</option><option value="viber">Viber</option><option value="telegram">Telegram</option><option value="whatsapp">WhatsApp</option><option value="sms">SMS</option><option value="phone">Телефонний дзвінок</option></select><span id="contact-hint">Зв’яжемося з Вами за вказаним номером.</span></label>
 <label>Email<input name="email" type="email" autocomplete="email"></label>
 <label>Спосіб отримання<select name="delivery_method" required style="width:100%;border:1px solid #d8ccbc;background:#fff;padding:12px;color:#342f29"><option value="nova_poshta">Нова пошта — за тарифами перевізника</option><option value="pickup">Самовивіз, Дніпро — безкоштовно</option></select></label>
+<fieldset id="np-directory" hidden style="border:1px solid #d8ccbc;padding:14px;margin:0 0 10px;display:none">
+<legend>Відділення Нової пошти</legend>
+<label>Місто або населений пункт<input id="np-city-search" autocomplete="off" placeholder="Наприклад, Дніпро" maxlength="80"></label>
+<label>Оберіть населений пункт<select id="np-cities"><option value="">Оберіть населений пункт</option></select></label>
+<button type="button" class="btn" id="np-more-cities" hidden>Більше населених пунктів</button>
+<label>Номер відділення (необов’язково)<input id="np-branch-number" inputmode="numeric" placeholder="Наприклад, 12" maxlength="7"></label>
+<label>Відділення<select id="np-branches"><option value="">Оберіть відділення</option></select></label>
+<button type="button" class="btn" id="np-more-branches" hidden>Наступні відділення</button>
+<p id="np-status" role="status" aria-live="polite" class="checkout-note">Оберіть місто й відділення.</p>
+<label class="consent-line"><input id="np-manual" type="checkbox"><span>Вказати відділення вручну / адресна доставка</span></label>
+<input type="hidden" name="delivery_mode" value="manual" disabled>
+<input type="hidden" name="delivery_city_ref" disabled>
+<input type="hidden" name="delivery_branch_ref" disabled>
+</fieldset>
 <label id="delivery-details">Місто та відділення або адреса<textarea name="delivery" rows="3" required placeholder="Місто, номер відділення або адреса"></textarea></label>
+<label id="liqpay-sandbox-option" hidden style="display:none">Спосіб оплати (тестове середовище)<select name="payment_method" disabled style="width:100%;padding:12px"><option value="bank_transfer">За реквізитами ФОП (IBAN)</option><option value="liqpay_sandbox">LiqPay — тестова оплата без списання коштів</option></select></label>
 <p class="checkout-note">Оплата товарів: 100% передоплата за реквізитами ФОП (IBAN). Доставка оплачується окремо при отриманні за тарифами перевізника.</p>
 <label>Коментар<textarea name="comment" rows="3"></textarea></label>
 <label class="consent-line"><input type="checkbox" required><span>Погоджуюсь з <a href="/privacy.html" target="_blank" rel="noopener">політикою конфіденційності</a> та підтверджую, що ознайомився з <a href="/terms.html" target="_blank" rel="noopener">умовами замовлення</a>.</span></label>
@@ -43,12 +58,14 @@ window.addEventListener('DOMContentLoaded', async () => {
   phoneInput.addEventListener('change',validatePhone);
   let checkoutTracked=false, policy=null, quotedTotal=null, submitting=false, completed=false;
   const method=form.elements.delivery_method, delivery=form.elements.delivery;
+  const directory=window.MaGelleDirectory?window.MaGelleDirectory(form,store.API_BASE):null;
   const shippingLabel=()=>!policy?'Перевіряємо…':method.value==='pickup'?'Безкоштовно':'При отриманні за тарифами перевізника';
   const updateDelivery=()=>{
     const pickup=method.value==='pickup';
     document.getElementById('delivery-details').hidden=pickup;
     document.getElementById('delivery-details').style.display=pickup?'none':'';
     delivery.required=!pickup; delivery.disabled=pickup;
+    if(directory)directory.update();
     render();
   };
   const loadPolicy=async()=>{
@@ -57,7 +74,7 @@ window.addEventListener('DOMContentLoaded', async () => {
       if(!response.ok)throw new Error('policy');
       const p=await response.json();
       if(p.payment!=='bank_transfer_prepayment'||p.delivery_prices_uah?.nova_poshta!==null||p.delivery_prices_uah?.pickup!==0||p.delivery_payment?.nova_poshta!=='carrier_on_receipt')throw new Error('policy');
-      policy=p;render();
+      policy=p;if(directory)directory.setEnabled(p.nova_poshta_directory===true);const lpOption=document.getElementById('liqpay-sandbox-option');lpOption.hidden=p.liqpay_sandbox!==true;lpOption.style.display=lpOption.hidden?'none':'';form.elements.payment_method.disabled=lpOption.hidden;render();
     }catch(_){msg.textContent='Не вдалося перевірити умови доставки. Оновіть сторінку.';}
   };
   const render=()=>{ if(completed||submitting)return; quotedTotal=null; const cart=store.getCart();
@@ -88,6 +105,16 @@ window.addEventListener('DOMContentLoaded', async () => {
       const r=await fetch(store.API_BASE+'/api/orders',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
       const j=await r.json();
       if(r.status!==201||j.ok!==true||!Number.isSafeInteger(Number(j.order_id))||Number(j.order_id)<1)throw new Error(j.error||'order_failed');
+      if(j.payment?.mode==='sandbox'){
+        completed=true; submitting=false;
+        const f=j.payment.form;
+        if(!f||f.url!=='https://www.liqpay.ua/api/3/checkout'||typeof f.data!=='string'||typeof f.signature!=='string'){
+          msg.textContent='Тестове замовлення створено. Перехід до оплати недоступний.';return;
+        }
+        const pay=document.createElement('form');pay.method='POST';pay.action=f.url;
+        for(const key of ['data','signature']){const input=document.createElement('input');input.type='hidden';input.name=key;input.value=f[key];pay.appendChild(input);}
+        document.body.appendChild(pay);pay.submit();return;
+      }
       // The server just accepted an unpaid REQUEST. GA4 generate_lead, never purchase.
       completed=true; submitting=false;
       store.trackOrderRequest(j,submittedCart);
@@ -101,10 +128,16 @@ window.addEventListener('DOMContentLoaded', async () => {
         invalid_contact_channel:'Оберіть спосіб зв’язку.',
         required_delivery:'Вкажіть дані доставки.',
         invalid_delivery_method:'Оберіть спосіб отримання.',
+        invalid_delivery_mode:'Перевірте спосіб отримання.',
+        branch_unavailable:'Відділення наразі недоступне. Оберіть інше.',
+        invalid_directory_ref:'Оберіть населений пункт і відділення.',
+        directory_unavailable:'Довідник тимчасово недоступний. Вкажіть адресу вручну.',
         order_total_changed:'Ціна змінилася. Оновіть сторінку та перевірте суму замовлення.',
         empty_order:'Кошик порожній.',
         unavailable_product:'Одна з позицій уже недоступна. Оновіть кошик.',
-        invalid_quantity:'Некоректна кількість товару.'
+        invalid_quantity:'Некоректна кількість товару.',
+        preorder_requires_confirmation:'Для композиції під замовлення спочатку узгодимо строк виготовлення.',
+        payment_unavailable:'Тестова оплата недоступна. Оберіть інший спосіб.'
       };
       msg.textContent=messages[e.message]||'Не вдалося оформити замовлення. Спробуйте ще раз або зв’яжіться з нами.';
       submitting=false; submit.disabled=e.message==='order_total_changed'; submit.textContent='Підтвердити замовлення';
