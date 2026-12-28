@@ -1,0 +1,20 @@
+<!doctype html><meta charset="utf-8"><form id="f">
+<select name="delivery_method"><option value="nova_poshta">NP</option><option value="pickup">Pickup</option></select>
+<fieldset id="np-directory" hidden><input id="np-city-search"><select id="np-cities"></select><button type="button" id="np-more-cities" hidden>More</button><input id="np-branch-number"><select id="np-branches"></select><button type="button" id="np-more-branches" hidden>More</button><span id="np-status"></span><input type="checkbox" id="np-manual"><input type="hidden" name="delivery_mode"><input type="hidden" name="delivery_city_ref"><input type="hidden" name="delivery_branch_ref"></fieldset>
+<label id="delivery-details"><textarea name="delivery"></textarea></label></form><output id="result">PENDING</output>
+<script src="../checkout-directory.js"></script><script>
+window.fetch=async (url)=>({ok:true,json:async()=>url.includes('/cities')?{items:[{ref:'city-1',name:'Дніпро',region:'Область'}],has_more:false}:{items:[{ref:'branch-1',label:'Відділення №1'}],has_more:false}});
+(async()=>{const f=document.getElementById('f'),d=MaGelleDirectory(f,'https://example.invalid');const $=id=>document.getElementById(id);const wait=t=>new Promise(r=>setTimeout(r,t));const assert=(yes,msg)=>{if(!yes)throw Error(msg);};try{
+ d.setEnabled(false);assert($('np-directory').hidden&&!f.elements.delivery.disabled,'disabled fallback');
+ d.setEnabled(true);assert(!$('np-directory').hidden&&f.elements.delivery.disabled,'enabled branch');
+ $('np-city-search').value='Дніпро';$('np-city-search').dispatchEvent(new Event('input'));await wait(600);
+ assert($('np-cities').options.length===2,'city search');
+ $('np-cities').value='city-1';$('np-cities').dispatchEvent(new Event('change'));await wait(100);
+ $('np-branches').value='branch-1';$('np-branches').dispatchEvent(new Event('change'));
+ let data=Object.fromEntries(new FormData(f));assert(data.delivery_mode==='branch'&&data.delivery_city_ref==='city-1'&&data.delivery_branch_ref==='branch-1'&&!('delivery'in data),'branch form payload');
+ $('np-manual').checked=true;$('np-manual').dispatchEvent(new Event('change'));
+ data=Object.fromEntries(new FormData(f));assert(data.delivery_mode==='manual'&&('delivery'in data)&&!('delivery_city_ref'in data),'manual fallback');
+ f.elements.delivery_method.value='pickup';d.update();data=Object.fromEntries(new FormData(f));assert(!('delivery_mode'in data)&&!('delivery'in data),'pickup');
+ $('result').textContent='DIRECTORY_BROWSER_PASS';
+}catch(e){$('result').textContent='DIRECTORY_BROWSER_FAIL '+e.message;}})();
+</script>
