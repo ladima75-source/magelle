@@ -120,11 +120,13 @@ def product_dict(r):
 def build_telegram_order_message(order, items):
     from html import escape
     e=lambda value: escape(str(value if value is not None else '—'))
-    lines=[f"🌿 <b>MaGelle · Нове замовлення #{catalog.public_order_number(order['id'])}</b>"]
+    lines=[f"🌿 <b>MaGelle · Нове замовлення · внутрішній ID сайту {int(order['id'])}</b>"] if order.get("payment_method") else [f"🌿 <b>MaGelle · Нове замовлення #{catalog.public_order_number(order['id'])}</b>"]
     lines += [f"👤 <b>Покупець:</b> {e(order.get('customer_name'))}",
               f"📞 <b>Телефон:</b> {e(order.get('phone'))}"]
     channel={'viber':'Viber','telegram':'Telegram','whatsapp':'WhatsApp','sms':'SMS','phone':'Телефонний дзвінок'}.get(order.get('contact_channel'))
     if channel: lines.append(f"💬 <b>Спосіб зв’язку:</b> {e(channel)}")
+    payment={'bank_transfer_prepayment':'100% передоплата','cod':'Післяплата','pay_on_pickup':'Оплата під час самовивозу'}.get(order.get('payment_method'))
+    if payment:lines.append(f"💳 <b>Спосіб оплати:</b> {e(payment)}")
     if order.get('email'): lines.append(f"✉️ <b>Email:</b> {e(order['email'])}")
     if order.get('delivery'): lines.append(f"🚚 <b>Доставка:</b> {e(order['delivery'])}")
     if order.get('comment'): lines.append(f"📝 <b>Коментар:</b> {e(order['comment'])}")

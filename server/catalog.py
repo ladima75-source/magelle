@@ -42,6 +42,17 @@ def public_order_number(order_id):
         raise ValueError('invalid_internal_order_id')
     return PUBLIC_ORDER_OFFSET + identity
 
+def crm_order_map():
+    try:
+        raw=json.loads(Path(os.getenv('MAGELLE_CRM_ORDER_MAP','/var/lib/magelle/crm-order-map.json')).read_text())
+        result={}
+        for k,v in raw.items():
+            if not isinstance(k,str) or not k.isdigit() or not isinstance(v,dict):continue
+            n=v.get('number','');code=v.get('payment_code','')
+            if re.fullmatch(r'MG-ЗМ-[0-9]{6,}',n) and re.fullmatch(r'[0-9]{6}-[0-9]+',code):
+                result[int(k)]={'crm_number':n,'crm_payment_code':code}
+        return result
+    except (OSError,ValueError,TypeError,AttributeError):return {}
 class ApiError(Exception):
     def __init__(self, code, status=400):
         self.code, self.status = code, status
@@ -110,7 +121,7 @@ def migrate(con):
         'order_items': {'product_id': 'TEXT', 'snapshot_json': 'TEXT'},
             'orders': {'ga4_client_id': 'TEXT', 'ga4_purchase_sent_at': 'TEXT',
                        'ga4_purchase_claimed_at': 'TEXT', 'contact_channel': "TEXT NOT NULL DEFAULT ''",
-                       'delivery_method': "TEXT NOT NULL DEFAULT ''", 'shipping_uah': 'INTEGER'},
+                       'delivery_method': "TEXT NOT NULL DEFAULT ''", 'shipping_uah': 'INTEGER', 'payment_method': "TEXT NOT NULL DEFAULT ''", 'checkout_request_id': 'TEXT', 'checkout_fingerprint': 'TEXT'},
         }
         for table, fields in additions.items():
             present = {r['name'] for r in con.execute('PRAGMA table_info(' + table + ')')}
@@ -121,6 +132,7 @@ def migrate(con):
                     con.execute('ALTER TABLE ' + table + ' ADD COLUMN ' + name + ' ' + kind)
                     if name == 'lifecycle':
                         con.execute("UPDATE products SET lifecycle='hidden' WHERE status='hidden'")
+        con.execute("CREATE UNIQUE INDEX IF NOT EXISTS site_checkout_request ON orders(checkout_request_id) WHERE checkout_request_id IS NOT NULL")
         for r in con.execute('SELECT sku FROM products WHERE product_id IS NULL').fetchall():
             con.execute('UPDATE products SET product_id=? WHERE sku=?', (str(uuid.uuid4()), r['sku']))
         schema='''
@@ -431,12 +443,13 @@ def require_write(environ, actor, secret, level=2):
     if origin and urlsplit(origin).netloc != host:
         raise ApiError('invalid_origin',403)
 
+PAYMENT_METHODS={'nova_poshta':['bank_transfer_prepayment','cod'],'pickup':['bank_transfer_prepayment','pay_on_pickup']}
 DELIVERY_PRICES = {'nova_poshta': None, 'pickup': 0}  # Carrier collects variable delivery fees; not included in invoice.
 
 def route(environ, db, secret, admin_password, body_json, notify):
     method,path = environ['REQUEST_METHOD'],unquote(environ.get('PATH_INFO','/'))
     if path == '/api/order-policy' and method == 'GET':
-        return 200,{'delivery_prices_uah':DELIVERY_PRICES,'delivery_payment':{'nova_poshta':'carrier_on_receipt','pickup':'none'},'payment':'bank_transfer_prepayment'},[]
+        return 200,{'delivery_prices_uah':DELIVERY_PRICES,'delivery_payment':{'nova_poshta':'carrier_on_receipt','pickup':'none'},'payment':'bank_transfer_prepayment','payment_methods':PAYMENT_METHODS},[]
     if path == '/api/catalog' and method == 'GET':
         with transaction(db) as con:
             return 200,catalog(con,True),[]
@@ -454,6 +467,8 @@ def route(environ, db, secret, admin_password, body_json, notify):
         delivery_method=text(data,'delivery_method',20,True)
         if delivery_method not in DELIVERY_PRICES:
             raise ApiError('invalid_delivery_method')
+        payment_method=text(data,'payment_method',40) or 'bank_transfer_prepayment'  # compatibility for old checkout clients
+        if payment_method not in PAYMENT_METHODS[delivery_method]:raise ApiError('invalid_payment_method')
         shipping=DELIVERY_PRICES[delivery_method]
         delivery=text(data,'delivery',3000,delivery_method=='nova_poshta')
         if delivery_method=='pickup':
@@ -465,7 +480,17 @@ def route(environ, db, secret, admin_password, body_json, notify):
         items=data.get('items')
         if not isinstance(items,list) or not 1<=len(items)<=20:
             raise ApiError('empty_or_too_large_order')
+        key=data.get('checkout_request_id'); fp=None
+        if key is not None:
+            try:key=str(uuid.UUID(key))
+            except (ValueError,TypeError,AttributeError):raise ApiError('invalid_checkout_request')
+            fp=hashlib.sha256(dumps({k:v for k,v in data.items() if k!='checkout_request_id'}).encode()).hexdigest()
         with transaction(db) as con:
+            if key:
+                prior=con.execute('SELECT * FROM orders WHERE checkout_request_id=?',(key,)).fetchone()
+                if prior:
+                    if prior['checkout_fingerprint']!=fp:raise ApiError('checkout_request_conflict',409)
+                    return 201,{'ok':True,'order_id':prior['id'],'order_number':public_order_number(prior['id']),'total_uah':prior['total_uah'],'subtotal_uah':prior['total_uah'],'shipping_uah':prior['shipping_uah'],'delivery_method':prior['delivery_method'],'payment_method':prior['payment_method']},[]
             total=0; clean=[]; selected=[]; ready_qty=0
             for it in items:
                 if not isinstance(it,dict): raise ApiError('invalid_item')
@@ -493,12 +518,12 @@ def route(environ, db, secret, admin_password, body_json, notify):
             total=subtotal
             if 'expected_total_uah' in data and (type(data['expected_total_uah']) is not int or data['expected_total_uah']!=total):
                 raise ApiError('order_total_changed',409)
-            cur=con.execute('INSERT INTO orders(customer_name,phone,email,delivery,comment,total_uah,ga4_client_id,contact_channel,delivery_method,shipping_uah) VALUES(?,?,?,?,?,?,?,?,?,?)',
-                            (name,phone,text(data,'email',300),delivery,text(data,'comment',3000),total,client_id,contact_channel,delivery_method,shipping))
+            cur=con.execute('INSERT INTO orders(customer_name,phone,email,delivery,comment,total_uah,ga4_client_id,contact_channel,delivery_method,shipping_uah,payment_method,checkout_request_id,checkout_fingerprint) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)',
+                            (name,phone,text(data,'email',300),delivery,text(data,'comment',3000),total,client_id,contact_channel,delivery_method,shipping,payment_method,key,fp))
             oid=cur.lastrowid
             con.executemany('INSERT INTO order_items(order_id,sku,qty,price_uah,family,design,size,vase_color,base_sku,product_id,snapshot_json) VALUES(?,?,?,?,?,?,?,?,?,?,?)',[(oid,*x) for x in clean])
         notify(oid)
-        return 201,{'ok':True,'order_id':oid,'order_number':public_order_number(oid),'total_uah':total,'subtotal_uah':subtotal,'shipping_uah':shipping,'delivery_method':delivery_method},[]
+        return 201,{'ok':True,'order_id':oid,'order_number':public_order_number(oid),'total_uah':total,'subtotal_uah':subtotal,'shipping_uah':shipping,'delivery_method':delivery_method,'payment_method':payment_method},[]
     if path == '/api/admin/login' and method == 'POST':
         data=body_json(environ); name=data.get('username') or 'owner'; password=data.get('password','')
         if not isinstance(name,str) or not isinstance(password,str) or len(password)>1000: raise ApiError('invalid_credentials',401)
@@ -629,9 +654,12 @@ def route(environ, db, secret, admin_password, body_json, notify):
             return 200,{'ok':True},[]
         if path=='/api/admin/orders' and method=='GET':
             orders=[dict(x) for x in con.execute('SELECT * FROM orders ORDER BY id DESC')]
+            order_map=crm_order_map()
             assets={r['source_url']:r['public_url'] for r in con.execute('SELECT source_url,public_url FROM media_assets')}
             for o in orders:
                 o['order_number']=public_order_number(o['id'])
+                o.update(order_map.get(o['id'],{}))
+                o.pop('checkout_request_id',None);o.pop('checkout_fingerprint',None)
                 o['items']=[]
                 for row in con.execute('SELECT * FROM order_items WHERE order_id=?',(o['id'],)):
                     item=dict(row)

@@ -90,6 +90,31 @@ class CatalogTests(unittest.TestCase):
             self.assertEqual(orders, [tuple(r) for r in con.execute('SELECT * FROM orders ORDER BY id')])
             self.assertEqual(con.execute("SELECT COUNT(*) FROM catalog_audit WHERE action='repair_canonical_route'").fetchone()[0],5)
 
+    def test_explicit_payment_modes(self):
+        p=self.first_product();base={'customer_name':'QA','phone':'0501234567','items':[{'sku':p['sku'],'qty':1}]}
+        policy=self.request('/api/order-policy',cookie=False)[1]
+        self.assertEqual(policy['payment_methods']['nova_poshta'],['bank_transfer_prepayment','cod'])
+        for delivery,payment in [('nova_poshta','cod'),('nova_poshta','bank_transfer_prepayment'),('pickup','pay_on_pickup')]:
+            status,res,_=self.request('/api/orders','POST',{**base,'delivery_method':delivery,'delivery':'QA branch','payment_method':payment},cookie=False)
+            self.assertEqual(status,201);self.assertEqual(res['payment_method'],payment)
+            row=next(o for o in self.request('/api/admin/orders')[1] if o['id']==res['order_id'])
+            self.assertEqual(row['payment_method'],payment);self.assertEqual(row['payment_status'],'unpaid')
+        for delivery,payment in [('pickup','cod'),('nova_poshta','pay_on_pickup'),('nova_poshta','fake')]:
+            self.assertEqual(self.request('/api/orders','POST',{**base,'delivery_method':delivery,'delivery':'QA','payment_method':payment},cookie=False)[0],400)
+        self.assertEqual(next(o for o in self.request('/api/admin/orders')[1] if o['id']==1)['payment_method'],'')
+    def test_checkout_replay_and_crm_reference(self):
+        import uuid
+        p=self.first_product();data={'customer_name':'QA','phone':'0501234567','items':[{'sku':p['sku'],'qty':1}],'payment_method':'pay_on_pickup','checkout_request_id':str(uuid.uuid4())}
+        a=self.request('/api/orders','POST',data,cookie=False)
+        b=self.request('/api/orders','POST',data,cookie=False)
+        self.assertEqual(a,b);self.assertEqual(a[0],201)
+        self.assertEqual(self.request('/api/orders','POST',{**data,'comment':'changed'},cookie=False)[0],409)
+        with tempfile.TemporaryDirectory() as tmp:
+            path=Path(tmp)/'map.json';path.write_text(json.dumps({str(a[1]['order_id']):{'number':'MG-ЗМ-000024','payment_code':'291226-24'}}))
+            with patch.dict(os.environ,{'MAGELLE_CRM_ORDER_MAP':str(path)}):
+                row=next(o for o in self.request('/api/admin/orders')[1] if o['id']==a[1]['order_id'])
+                self.assertEqual(row['crm_number'],'MG-ЗМ-000024');self.assertEqual(row['crm_payment_code'],'291226-24')
+                self.assertNotIn('checkout_fingerprint',row)
     def test_carrier_shipping_excluded_from_order_total(self):
         p=self.first_product()
         payload={'customer_name':'QA','phone':'0501234567','items':[{'sku':p['sku'],'qty':2}]}
