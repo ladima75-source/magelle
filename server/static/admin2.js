@@ -87,7 +87,7 @@ const orderValue=v=>v?esc(v):'<span class="muted">Не вказано</span>';
 function orderItem(i){const s=i.snapshot||{},src=i.display_photo_urls?.[0]||s.photo_urls?.[0],title=s.title_ua||[i.family,i.design].filter(Boolean).join(' · ')||i.sku;return `<div class="order-item">${photo(src,title)}<div class="order-item-main"><strong>${esc(title)}</strong><div class="row-meta"><span>${esc(i.sku)}</span><span>${esc(i.size||s.size_name||'')}</span><span>${esc(i.vase_color||s.color||'')}</span></div></div><div class="order-quantity"><small>Кількість</small><b>${esc(i.qty)} шт.</b></div><div class="order-price"><small>Ціна за одиницю</small><b>${money(i.price_uah)}</b><small>Сума</small><b>${money(Number(i.price_uah)*Number(i.qty))}</b></div></div>`;}
 
 // Customer-facing order numbers are deliberately offset; SQLite IDs are unchanged.
-function customerOrderNumber(o){return Number(o.order_number)||(Number(o.id)+200);}
+function customerOrderNumber(o){return o.crm_payment_code?o.crm_payment_code:o.crm_number?Number(o.crm_number.split('-').at(-1)):(o.payment_method?'':Number(o.order_number)||(Number(o.id)+200));}
 function ukrainianPhone(v){
   let digits=String(v||'').replace(/[\s().-]/g,'');
   if(/^00380[0-9]{9}$/.test(digits))digits=digits.slice(2);
@@ -98,10 +98,11 @@ function ukrainianPhone(v){
 function contactChannelLabel(code){
   return ({viber:'Viber',telegram:'Telegram',whatsapp:'WhatsApp',sms:'SMS',phone:'Телефонний дзвінок'})[code]||'Не вказано';
 }
+function paymentMethodLabel(v){return ({bank_transfer_prepayment:"100% передоплата",cod:"Післяплата при отриманні",pay_on_pickup:"Оплата під час самовивозу"})[v]||"Не вказано (старе замовлення)"}
 function paymentRequestText(o){
   const n=customerOrderNumber(o);
   const lines=['Доброго дня! 🌿','Дякуємо за Ваше замовлення на сайті MaGelle! 🤍',
-    'Підтверджуємо замовлення №'+n+':'];
+    'Підтверджуємо замовлення'+(n?' №'+n:'')+':'];
   for(const i of o.items||[]){
     const title=(i.snapshot?.title_ua||[i.family,i.design,i.size,i.vase_color].filter(Boolean).join(' — ')||i.sku).trim();
     lines.push('Композиція: '+title);
@@ -111,18 +112,19 @@ function paymentRequestText(o){
   if(o.shipping_uah!=null)lines.push('Вартість доставки: '+money(o.shipping_uah));
   lines.push('Разом до сплати: '+money(o.total_uah));
   if(o.delivery)lines.push('Доставка: '+o.delivery+(o.shipping_uah==null?'. Доставку оплачуєте окремо при отриманні за тарифами перевізника.':'.'));
-  lines.push('Реквізити для оплати:');
+  if(['cod','pay_on_pickup'].includes(o.payment_method)){lines.push(o.payment_method==='cod'?'Оплата повної вартості товарів при отриманні. Доставка та комісія за післяплату — окремо за тарифами перевізника.':'Оплата повної вартості товарів під час самовивозу.');lines.push('Попередня оплата не потрібна. Після підтвердження підготуємо Ваше замовлення. 🌿');return lines.join('\n');}
+  if(!o.payment_method)lines.push('Якщо Вам зручно оплатити на рахунок, надсилаємо реквізити:');else lines.push('Реквізити для оплати:');
   lines.push('Отримувач: ФОП Лахно Марина Анатоліївна');
   lines.push('РНОКПП: 2560502404');
   lines.push('IBAN: UA763052990000026009050638932');
-  lines.push('Призначення платежу: ОПЛАТА ЗА ТОВАР');
-  lines.push(o.shipping_uah==null?'Передоплата за товари — 100%.':'Передоплата — 100%.');
-  lines.push('Після оплати надішліть, будь ласка, квитанцію.');
-  lines.push('Після підтвердження надходження коштів підготуємо композицію до відправлення. 🌿');
+  lines.push('Призначення платежу: Оплата за товар'+(o.crm_payment_code?' '+o.crm_payment_code:''));
+  if(!o.payment_method)lines.push('Також доступна оплата при отриманні.');else lines.push('Передоплата за товари — 100%.');
+  lines.push('Дякуємо, що обрали MaGelle! 🌿');
   return lines.join('\n');
 }
 function orderContactActions(o){
   const n=ukrainianPhone(o.phone);
+  if(o.payment_method&&!o.crm_number)return '<p class="order-outreach-note">Очікуємо єдиний номер CRM. Після синхронізації буде доступно повідомлення для клієнта.</p>';
   if(o.payment_status!=='unpaid'||o.status==='cancelled')return '<p class="order-outreach-note">Платіжне повідомлення недоступне: замовлення оплачене або скасоване.</p>';
   const draft=encodeURIComponent(paymentRequestText(o));
   const wa=n?'https://wa.me/'+n+'?text='+draft:'';
@@ -143,7 +145,7 @@ function orderContactActions(o){
       '<span class="order-outreach-note">Телефон потрібно перевірити для відкриття месенджера.</span>')+
     '</div><small>WhatsApp і Telegram можуть відкрити чат із чернеткою. Telegram працює лише якщо приватність номера покупця це дозволяє. Для Viber спочатку натисніть «Скопіювати повідомлення», потім «Viber» і вставте текст у чат. SMS може не підставити текст автоматично. Контакти зберігати не потрібно. Жоден канал не надсилає повідомлення автоматично.</small></div>';
 }
-async function loadOrders(){try{orders=await api('/api/admin/orders');$('#orders').innerHTML=orders.map(o=>`<article class="order"><div class="order-title"><div><span class="eyebrow">Замовлення</span><strong>#${customerOrderNumber(o)}</strong><small>${esc(o.created_at)} UTC</small></div><div class="order-total"><small>${o.shipping_uah==null?'Сума за товари':'Загальна сума'}</small><strong>${money(o.total_uah)}</strong>${o.shipping_uah!=null?'<small>Доставка: '+money(o.shipping_uah)+'</small>':(o.delivery_method==='nova_poshta'?'<small>Доставка: оплата при отриманні</small>':'')}</div><div class="order-statuses">${orderSelect(o,'status',{new:'Нове',confirmed:'Підтверджено',production:'У виробництві',shipped:'Відправлено',done:'Завершено',cancelled:'Скасовано'})}${orderSelect(o,'payment_status',{unpaid:'Не оплачено',paid:'Оплачено',refunded:'Повернення'})}</div></div><div class="order-customer"><div><small>Покупець</small><strong>${orderValue(o.customer_name)}</strong></div><div><small>Телефон</small><strong>${orderValue(o.phone)}</strong>${session.role==='viewer'?'':`<button type="button" class="secondary order-phone-edit" data-edit-phone="${o.id}">Змінити телефон</button><form class="order-phone-form" data-phone-form="${o.id}" hidden><label>Новий телефон<input type="tel" inputmode="tel" autocomplete="off" maxlength="40" required value="${esc(o.phone)}" aria-label="Новий телефон"></label><div class="order-phone-buttons"><button type="submit">Зберегти</button><button type="button" class="secondary" data-cancel-phone>Скасувати</button></div><small class="order-phone-error" role="alert"></small></form>`}</div><div><small>Email</small><strong>${orderValue(o.email)}</strong></div><div><small>Спосіб зв’язку</small><strong class="order-channel-label">${esc(contactChannelLabel(o.contact_channel))}</strong></div><div class="wide"><small>Доставка</small><strong>${orderValue(o.delivery)}</strong></div><div class="wide"><small>Коментар</small><strong>${orderValue(o.comment)}</strong></div></div><div class="order-items"><h3>Склад замовлення · ${o.items.reduce((n,i)=>n+Number(i.qty),0)} шт.</h3>${o.items.map(orderItem).join('')}</div>${orderContactActions(o)}</article>`).join('')||'<p class="empty">Замовлень ще немає.</p>';bind();$$('[data-order-copy]').forEach(b=>b.onclick=async()=>{
+async function loadOrders(){try{orders=await api('/api/admin/orders');$('#orders').innerHTML=orders.map(o=>`<article class="order"><div class="order-title"><div><span class="eyebrow">Замовлення</span><strong>${o.crm_number?'№'+customerOrderNumber(o):'Очікує номеру CRM'}</strong><small>Внутрішній № сайту: ${Number(o.order_number)||Number(o.id)+200}</small><small>${esc(o.created_at)} UTC</small></div><div class="order-total"><small>${o.shipping_uah==null?'Сума за товари':'Загальна сума'}</small><strong>${money(o.total_uah)}</strong>${o.shipping_uah!=null?'<small>Доставка: '+money(o.shipping_uah)+'</small>':(o.delivery_method==='nova_poshta'?'<small>Доставка: оплата при отриманні</small>':'')}</div><div class="order-statuses">${orderSelect(o,'status',{new:'Нове',confirmed:'Підтверджено',production:'У виробництві',shipped:'Відправлено',done:'Завершено',cancelled:'Скасовано'})}${orderSelect(o,'payment_status',{unpaid:'Не оплачено',paid:'Оплачено',refunded:'Повернення'})}</div></div><div class="order-customer"><div><small>Покупець</small><strong>${orderValue(o.customer_name)}</strong></div><div><small>Телефон</small><strong>${orderValue(o.phone)}</strong>${session.role==='viewer'?'':`<button type="button" class="secondary order-phone-edit" data-edit-phone="${o.id}">Змінити телефон</button><form class="order-phone-form" data-phone-form="${o.id}" hidden><label>Новий телефон<input type="tel" inputmode="tel" autocomplete="off" maxlength="40" required value="${esc(o.phone)}" aria-label="Новий телефон"></label><div class="order-phone-buttons"><button type="submit">Зберегти</button><button type="button" class="secondary" data-cancel-phone>Скасувати</button></div><small class="order-phone-error" role="alert"></small></form>`}</div><div><small>Email</small><strong>${orderValue(o.email)}</strong></div><div><small>Спосіб зв’язку</small><strong class="order-channel-label">${esc(contactChannelLabel(o.contact_channel))}</strong></div><div><small>Спосіб оплати</small><strong>${esc(paymentMethodLabel(o.payment_method))}</strong></div><div class="wide"><small>Доставка</small><strong>${orderValue(o.delivery)}</strong></div><div class="wide"><small>Коментар</small><strong>${orderValue(o.comment)}</strong></div></div><div class="order-items"><h3>Склад замовлення · ${o.items.reduce((n,i)=>n+Number(i.qty),0)} шт.</h3>${o.items.map(orderItem).join('')}</div>${orderContactActions(o)}</article>`).join('')||'<p class="empty">Замовлень ще немає.</p>';bind();$$('[data-order-copy]').forEach(b=>b.onclick=async()=>{
   const o=orders.find(x=>String(x.id)===b.dataset.orderCopy);
   if(!o)return;
   const message=paymentRequestText(o);
