@@ -138,24 +138,34 @@ function orderContactActions(o){
   const channels=[['whatsapp','WhatsApp',wa],['telegram','Telegram',tg],['viber','Viber',viber],['sms','SMS',sms]];
   if(o.contact_channel==='phone')channels.unshift(['phone','Телефонний дзвінок','tel:+'+n]);
   channels.sort((a,b)=>Number(b[0]===o.contact_channel)-Number(a[0]===o.contact_channel));
-  const links=channels.map(([code,label,href])=>'<a class="order-contact-link'+(code===o.contact_channel?' order-contact-preferred':'')+'" href="'+esc(href)+'"'+(['whatsapp','telegram'].includes(code)?' target="_blank" rel="noopener noreferrer"':'')+'>'+esc(label)+'</a>').join('');
+  const links=channels.map(([code,label,href])=>'<a class="order-contact-link'+(code===o.contact_channel?' order-contact-preferred':'')+'" href="'+esc(href)+'"'+(['whatsapp','telegram'].includes(code)?' target="_blank" rel="noopener noreferrer"':code==='viber'?' data-order-viber="'+o.id+'"':'')+'>'+esc(label)+'</a>').join('');
   return '<div class="order-contact-actions"><b>Підтвердження та оплата · №'+customerOrderNumber(o)+'</b><div class="order-contact-buttons">'+
     '<button type="button" class="secondary" data-order-copy="'+o.id+'">Скопіювати повідомлення</button>'+
     (n?links:
       '<span class="order-outreach-note">Телефон потрібно перевірити для відкриття месенджера.</span>')+
-    '</div><small>WhatsApp і Telegram можуть відкрити чат із чернеткою. Telegram працює лише якщо приватність номера покупця це дозволяє. Для Viber спочатку натисніть «Скопіювати повідомлення», потім «Viber» і вставте текст у чат. SMS може не підставити текст автоматично. Контакти зберігати не потрібно. Жоден канал не надсилає повідомлення автоматично.</small></div>';
+    '</div><small>WhatsApp і Telegram можуть відкрити чат із чернеткою. Telegram працює лише якщо приватність номера покупця це дозволяє. Кнопка Viber копіює той самий текст та відкриває чат. Вставте його (Ctrl+V) і надішліть. SMS може не підставити текст автоматично. Контакти зберігати не потрібно. Жоден канал не надсилає повідомлення автоматично.</small></div>';
+}
+async function copyOrderDraft(o){
+  const message=paymentRequestText(o);
+  try{await navigator.clipboard.writeText(message);return true;}
+  catch(e){
+    const ta=document.createElement('textarea');ta.value=message;ta.style.position='fixed';ta.style.opacity='0';document.body.appendChild(ta);ta.focus();ta.select();
+    try{return document.execCommand('copy')}catch(_){return false}finally{ta.remove()}
+  }
 }
 async function loadOrders(){try{orders=await api('/api/admin/orders');$('#orders').innerHTML=orders.map(o=>`<article class="order"><div class="order-title"><div><span class="eyebrow">Замовлення</span><strong>${o.crm_number?'№'+customerOrderNumber(o):'Очікує номеру CRM'}</strong><small>Внутрішній № сайту: ${Number(o.order_number)||Number(o.id)+200}</small><small>${esc(o.created_at)} UTC</small></div><div class="order-total"><small>${o.shipping_uah==null?'Сума за товари':'Загальна сума'}</small><strong>${money(o.total_uah)}</strong>${o.shipping_uah!=null?'<small>Доставка: '+money(o.shipping_uah)+'</small>':(o.delivery_method==='nova_poshta'?'<small>Доставка: оплата при отриманні</small>':'')}</div><div class="order-statuses">${orderSelect(o,'status',{new:'Нове',confirmed:'Підтверджено',production:'У виробництві',shipped:'Відправлено',done:'Завершено',cancelled:'Скасовано'})}${orderSelect(o,'payment_status',{unpaid:'Не оплачено',paid:'Оплачено',refunded:'Повернення'})}</div></div><div class="order-customer"><div><small>Покупець</small><strong>${orderValue(o.customer_name)}</strong></div><div><small>Телефон</small><strong>${orderValue(o.phone)}</strong>${session.role==='viewer'?'':`<button type="button" class="secondary order-phone-edit" data-edit-phone="${o.id}">Змінити телефон</button><form class="order-phone-form" data-phone-form="${o.id}" hidden><label>Новий телефон<input type="tel" inputmode="tel" autocomplete="off" maxlength="40" required value="${esc(o.phone)}" aria-label="Новий телефон"></label><div class="order-phone-buttons"><button type="submit">Зберегти</button><button type="button" class="secondary" data-cancel-phone>Скасувати</button></div><small class="order-phone-error" role="alert"></small></form>`}</div><div><small>Email</small><strong>${orderValue(o.email)}</strong></div><div><small>Спосіб зв’язку</small><strong class="order-channel-label">${esc(contactChannelLabel(o.contact_channel))}</strong></div><div><small>Спосіб оплати</small><strong>${esc(paymentMethodLabel(o.payment_method))}</strong></div><div class="wide"><small>Доставка</small><strong>${orderValue(o.delivery)}</strong></div><div class="wide"><small>Коментар</small><strong>${orderValue(o.comment)}</strong></div></div><div class="order-items"><h3>Склад замовлення · ${o.items.reduce((n,i)=>n+Number(i.qty),0)} шт.</h3>${o.items.map(orderItem).join('')}</div>${orderContactActions(o)}</article>`).join('')||'<p class="empty">Замовлень ще немає.</p>';bind();$$('[data-order-copy]').forEach(b=>b.onclick=async()=>{
   const o=orders.find(x=>String(x.id)===b.dataset.orderCopy);
   if(!o)return;
-  const message=paymentRequestText(o);
-  try{await navigator.clipboard.writeText(message);notice('Повідомлення для замовлення №'+customerOrderNumber(o)+' скопійовано. Не відправлено.');}
-  catch(e){
-    const ta=document.createElement('textarea');ta.value=message;ta.style.position='fixed';ta.style.opacity='0';document.body.appendChild(ta);ta.focus();ta.select();
-    const copied=document.execCommand('copy');ta.remove();
-    notice(copied?'Повідомлення скопійовано. Не відправлено.':'Копіювання недоступне. Відкрийте WhatsApp або SMS.',!copied);
-  }
+  const copied=await copyOrderDraft(o);notice(copied?'Повідомлення для замовлення №'+customerOrderNumber(o)+' скопійовано. Не відправлено.':'Копіювання недоступне. Відкрийте WhatsApp або SMS.',!copied);
 });
+  $$('[data-order-viber]').forEach(link=>link.onclick=async ev=>{
+    ev.preventDefault();
+    const o=orders.find(x=>String(x.id)===link.dataset.orderViber);if(!o)return;
+    const copied=await copyOrderDraft(o);
+    if(!copied){notice('Не вдалося скопіювати. Скористайтеся кнопкою «Скопіювати повідомлення».',true);return}
+    notice('Повідомлення скопійовано. У Viber натисніть Ctrl+V. Не відправлено.');
+    window.location.href=link.href;
+  });
   $$('[data-edit-phone]').forEach(b=>b.onclick=()=>{
     const form=b.nextElementSibling;
     form.hidden=false;b.hidden=true;form.querySelector('input').focus();
